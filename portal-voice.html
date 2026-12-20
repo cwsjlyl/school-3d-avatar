@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>彩雲聖若瑟小學｜校園智慧小助手</title>
+  <!-- Three.js & GLTFLoader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <!-- Tailwind CSS -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --brand-deep: #0c4a6e;
+      --brand-teal: #0f766e;
+      --brand-mint: #10b981;
+      --surface-bg: #f1f5f9;
+      --card-bg: #ffffff;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: linear-gradient(155deg, #e0f2fe 0%, #f0fdfa 55%, #ecfdf5 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      color: #0f172a;
+    }
+
+    #app-container {
+      width: 100%;
+      height: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--surface-bg);
+      box-shadow: 0 28px 65px -16px rgba(12, 74, 110, 0.24);
+      position: relative;
+      overflow: hidden;
+    }
+    @media (orientation: portrait) {
+      #app-container {
+        max-width: 100%;
+        box-shadow: none;
+      }
+    }
+
+    /* ==================== 上方 42%：3D 校園舞台 ==================== */
+    #canvas-container {
+      flex: 0 0 42%;
+      min-height: 240px;
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      cursor: pointer;
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* 懸浮毛玻璃頂部欄 */
+    .glass-bar {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px -6px rgba(12, 74, 110, 0.16);
+    }
+    .header-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.48rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #0c4a6e;
+      transition: all 0.16s ease;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .header-pill-btn:hover {
+      background: rgba(255, 255, 255, 0.98);
+      transform: translateY(-1px);
+    }
+    .header-pill-btn:active {
+      transform: scale(0.95);
+    }
+    .header-pill-btn.tts-on {
+      color: #065f46;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .header-pill-btn.tts-off {
+      color: #64748b;
+      background: rgba(241, 245, 249, 0.88);
+    }
+
+    /* ==================== 中間對話面板（圓角卡片銜接） ==================== */
+    #chat-shell {
+      flex: 1 1 58%;
+      min-height: 0;
+      margin-top: -18px;
+      position: relative;
+      z-index: 12;
+      background: #f8fafc;
+      border-top-left-radius: 26px;
+      border-top-right-radius: 26px;
+      box-shadow: 0 -10px 30px rgba(12, 74, 110, 0.12);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #chat-container {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 1.15rem 1.1rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      animation: bubbleIn 0.22s ease-out;
+    }
+    .msg-row.user { align-items: flex-end; }
+    .msg-row.assistant { align-items: flex-start; }
+
+    .assistant-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-bottom: 0.28rem;
+      padding-left: 0.25rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #0f766e;
+    }
+    .replay-voice-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.14rem 0.5rem;
+      border-radius: 9999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border: 1px solid #bae6fd;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .replay-voice-btn:hover { background: #bae6fd; }
+
+    .message-bubble {
+      max-width: 90%;
+      border-radius: 1.25rem;
+      padding: 0.9rem 1.15rem;
+      font-size: clamp(1rem, 2.15vw, 1.2rem);
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .assistant-message {
+      background: #ffffff;
+      color: #1e293b;
+      border: 1px solid #e2e8f0;
+      border-top-left-radius: 0.3rem;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+    .user-message {
+      background: linear-gradient(135deg, #0284c7 0%, #0f766e 100%);
+      color: #ffffff;
+      border-bottom-right-radius: 0.3rem;
+      box-shadow: 0 6px 16px -4px rgba(2, 132, 199, 0.38);
+    }
+
+    /* 氣泡內表格與標題美化 */
+    .assistant-message h4 {
+      font-size: 1.02em;
+      font-weight: 800;
+      color: #0c4a6e;
+      margin: 0.55rem 0 0.3rem;
+    }
+    .assistant-message h4:first-child { margin-top: 0; }
+    .assistant-message table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.45rem 0;
+      font-size: 0.92em;
+      border-radius: 0.6rem;
+      overflow: hidden;
+    }
+    .assistant-message th {
+      background: #0f766e;
+      color: #ffffff;
+      text-align: left;
+      padding: 0.42rem 0.6rem;
+      font-weight: 700;
+    }
+    .assistant-message td {
+      padding: 0.4rem 0.6rem;
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .assistant-message tr:last-child td { border-bottom: none; }
+
+    /* ==================== 底部互動操作列 ==================== */
+    #input-container {
+      flex: 0 0 auto;
+      padding: 0.78rem 1rem 0.95rem;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .quick-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: clamp(0.88rem, 1.9vw, 1.04rem);
+      padding: 0.5rem 0.92rem;
+      border-radius: 9999px;
+      font-weight: 700;
+      border-width: 1.5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      transition: all 0.15s ease;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .quick-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15, 23, 42, 0.09); }
+    .quick-btn:active { transform: scale(0.96); }
+    .quick-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    /* 整合輸入膠囊（語音麥克風＋輸入框＋發送鍵） */
+    .input-capsule {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      border-radius: 9999px;
+      padding: 0.32rem 0.38rem 0.32rem 0.42rem;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .input-capsule:focus-within {
+      background: #ffffff;
+      border-color: #0f766e;
+      box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.14);
+    }
+
+    #mic-btn {
+      flex: 0 0 auto;
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      border: none;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.32);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      touch-action: manipulation;
+    }
+    #mic-btn:hover { transform: scale(1.04); }
+    #mic-btn:active { transform: scale(0.94); }
+    #mic-btn.listening {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+      animation: micPulse 1.25s infinite;
+    }
+    #mic-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #user-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      padding: 0.55rem 0.4rem;
+      font-size: clamp(1rem, 2.2vw, 1.18rem);
+      color: #0f172a;
+      outline: none;
+    }
+    #user-input::placeholder { color: #64748b; }
+
+    #send-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.72rem 1.25rem;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #0f766e 0%, #059669 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: clamp(0.98rem, 2.1vw, 1.12rem);
+      border: none;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.32);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    #send-btn:hover { filter: brightness(1.05); }
+    #send-btn:active { transform: scale(0.96); }
+    #send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #voice-hint {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #dc2626;
+      margin-top: 0.38rem;
+      padding-left: 0.6rem;
+      display: none;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    #voice-hint.show { display: flex; }
+
+    .typing-dots span {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin: 0 2.5px;
+      background-color: #0f766e;
+      border-radius: 50%;
+      animation: typingBounce 1.2s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    @keyframes typingBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-6px); opacity: 1; }
+    }
+    @keyframes bubbleIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #chat-container::-webkit-scrollbar { width: 6px; }
+    #chat-container::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<div id="app-container">
+  <!-- 模式 B 防外傳驗證鎖定畫面（未經學校 Google Sites 登入取得有效通行碼時顯示） -->
+  <div id="portal-lock-overlay" style="display:none; position:absolute; inset:0; z-index:999; background:linear-gradient(155deg,#f0f9ff 0%,#ecfdf5 100%); align-items:center; justify-content:center; padding:2rem; text-align:center;">
+    <div style="max-width:400px; background:#ffffff; border-radius:24px; padding:2rem 1.6rem; box-shadow:0 20px 50px rgba(12,74,110,0.16); border:1px solid #e2e8f0;">
+      <div style="font-size:3rem; margin-bottom:0.6rem;">🔒</div>
+      <h2 style="font-size:1.3rem; font-weight:800; color:#0c4a6e; margin:0 0 0.6rem;">家長及教職員專區</h2>
+      <p id="portal-lock-msg" style="font-size:1rem; line-height:1.65; color:#475569; margin:0 0 1.2rem;">
+        此語音版僅限彩雲聖若瑟小學已登入學校帳號的家長及教職員使用。<br>請先登入學校 Google Sites 內聯網，再點選「🎙️ 語音咪」進入。
+      </p>
+      <div style="font-size:0.85rem; color:#0f766e; font-weight:600;">彩雲聖若瑟小學｜校務處電話：2755 7180</div>
+    </div>
+  </div>
+
+
+  <!-- ==================== 1. 上方 42%：漸淡主校舍背景＋3D 互動學生小助手 ==================== -->
+  <div id="canvas-container" title="點一下小助手打招呼">
+    <!-- 背景圖層（載入中維持純白，背景圖載入後平滑淡入） -->
+    <div id="school-bg-layer" class="absolute inset-0 pointer-events-none"
+      style="z-index:1; background-color:#ffffff; background-size:cover; background-position:center 46%; background-repeat:no-repeat; opacity:0; transition:opacity 0.35s ease;">
+    </div>
+
+    <!-- 懸浮毛玻璃頂部功能列 -->
+    <div class="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
+      <!-- 左側學校品牌徽章 -->
+      <div class="glass-bar px-3.5 py-2 rounded-full flex items-center gap-2.5 pointer-events-auto">
+        <span class="flex h-3 w-3 relative flex-shrink-0">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+        </span>
+        <div class="leading-tight">
+          <div class="text-sm sm:text-base font-extrabold tracking-wide" style="color:#0c4a6e;">彩雲聖若瑟小學</div>
+          <div class="text-xs font-semibold" style="color:#0f766e;">校園智慧小助手</div>
+        </div>
+      </div>
+
+      <!-- 右側控制按鈕組：語音讀出開關 ＋ 重新開始 -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="tts-toggle-btn" onclick="event.stopPropagation(); toggleTts();" title="開關 AI 語音讀出"
+          class="glass-bar header-pill-btn tts-on">
+          <span id="tts-icon">🔊</span>
+          <span id="tts-label">語音開</span>
+        </button>
+        <button id="clear-btn" onclick="event.stopPropagation(); resetConversation();" title="重新開始對話"
+          class="glass-bar header-pill-btn">
+          <span>🔄</span>
+          <span>重新開始</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 下方圓角對話與互動卡片 ==================== -->
+  <div id="chat-shell">
+    <div id="chat-container"></div>
+
+    <div id="input-container">
+      <!-- 快捷提問按鈕 -->
+      <div id="quick-questions-bar" class="flex flex-wrap gap-2 mb-2.5"></div>
+
+      <!-- 語音＋文字整合輸入膠囊 -->
+      <div class="input-capsule">
+        <button id="mic-btn" type="button" onclick="toggleVoiceInput()" title="按一下講廣東話提問">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" x2="12" y1="19" y2="22"/>
+          </svg>
+        </button>
+
+        <input type="text" id="user-input" autocomplete="off" maxlength="500"
+          placeholder="請輸入問題，或按左邊咪講廣東話...">
+
+        <button id="send-btn" type="button" onclick="sendMessage()">
+          <span id="send-btn-text">發送</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 語音收音即時提示 -->
+      <div id="voice-hint">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+        <span id="voice-hint-text">正在聆聽您的廣東話提問，講完會自動發送...</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 模式 B 防外傳獨立語音版：強制驗證來自學校 Google Sites 登入頁簽發的 2 小時通行碼 -->
+<script>
+  var GAS_API_URL = "https://script.google.com/macros/s/AKfycbzAFPCAZIUz8465R9xwE0FS1OVA2w3bW-0t1Wr71yzHpawNnm76pOkZjedcFoEn-hIO/exec";
+  var PORTAL_TOKEN = "";
+  (function extractPortalToken() {
+    var m = (window.location.hash || "").match(/token=([a-zA-Z0-9_-]+)/);
+    if (m && m[1]) {
+      PORTAL_TOKEN = m[1];
+      try { sessionStorage.setItem("cwsj_portal_tok", PORTAL_TOKEN); } catch (e) {}
+      // 隱藏網址列上的通行碼，防止誤截圖外傳
+      try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
+    } else {
+      try { PORTAL_TOKEN = sessionStorage.getItem("cwsj_portal_tok") || ""; } catch (e) {}
+    }
+  })();
+
+  function showPortalLock(msg) {
+    var el = document.getElementById("portal-lock-overlay");
+    if (msg) {
+      var p = document.getElementById("portal-lock-msg");
+      if (p) p.textContent = msg;
+    }
+    if (el) el.style.display = "flex";
+  }
+
+  function applySchoolBg(uri) {
+    if (uri && typeof uri === 'string' && uri.indexOf('data:image/') === 0) {
+      var bgLayer = document.getElementById('school-bg-layer');
+      if (bgLayer) {
+        bgLayer.style.backgroundImage =
+          'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.0) 72%, rgba(248,250,252,0.32) 100%), url("' + uri + '")';
+        bgLayer.style.opacity = '1';
+      }
+    }
+  }
+
+  if (!PORTAL_TOKEN) {
+    showPortalLock();
+  } else {
+    fetch(GAS_API_URL + "?api=portal_init&token=" + encodeURIComponent(PORTAL_TOKEN))
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (!data || !data.authorized) {
+          try { sessionStorage.removeItem("cwsj_portal_tok"); } catch (e) {}
+          showPortalLock("此語音工作階段已逾時（每次有效期 2 小時）或未經學校帳號驗證。請返回學校 Google Sites 重新點選「🎙️ 語音咪」進入。");
+          return;
+        }
+        if (data.schoolBgDataUri) applySchoolBg(data.schoolBgDataUri);
+        if (data.uiConfig) {
+          if (data.uiConfig.welcomeMessage) UI_CONFIG.welcomeMessage = data.uiConfig.welcomeMessage;
+          if (Array.isArray(data.uiConfig.quickQuestions) && data.uiConfig.quickQuestions.length > 0) {
+            UI_CONFIG.quickQuestions = data.uiConfig.quickQuestions;
+            renderQuickQuestions();
+          }
+          if (!hasUserMessages) initChatWelcome();
+        }
+      })
+      .catch(function(e) {
+        console.warn("驗證連線失敗：", e);
+      });
+  }
+</script>
+
+<script>
+  // =========================================================================
+  // 1. 全域設定與狀態管理
+  // =========================================================================
+  const MODEL_URL = 'https://cwsjlyl.github.io/school-3d-avatar/student.glb';
+  const KIOSK_IDLE_RESET_MS = 60000;
+  const IDLE_CAROUSEL_MS = 10000;
+
+  const FALLBACK_UI_CONFIG = {
+    welcomeMessage:
+      '👋 您好！我係彩雲聖若瑟小學嘅智慧小助手！\n' +
+      '歡迎各位家長同嘉賓嚟到學校。您可以直接點選下面嘅「快捷按鈕」，按「🎙️ 語音咪」講廣東話，或者輸入想查詢嘅學校問題！',
+    quickQuestions: [
+      { icon: '🗓️', label: '今日活動', question: '今日學校有咩活動？', theme: 'green' },
+      { icon: '🕒', label: '放學時間', question: '今日各級幾點放學？', theme: 'blue' },
+      { icon: '📝', label: '申請插班', question: '點樣申請一至五年級插班？', theme: 'purple' },
+      { icon: '📞', label: '聯絡校務處', question: '學校校務處聯絡電話同辦公時間係幾多？', theme: 'yellow' }
+    ]
+  };
+
+  function loadUiConfig() {
+    try {
+      const el = document.getElementById('ui-config-data');
+      const raw = el ? el.textContent.trim() : '';
+      if (raw && raw.startsWith('{')) {
+        const parsed = JSON.parse(raw);
+        return {
+          welcomeMessage: parsed.welcomeMessage || FALLBACK_UI_CONFIG.welcomeMessage,
+          quickQuestions: (Array.isArray(parsed.quickQuestions) && parsed.quickQuestions.length > 0)
+            ? parsed.quickQuestions : FALLBACK_UI_CONFIG.quickQuestions
+        };
+      }
+    } catch (e) {}
+    return FALLBACK_UI_CONFIG;
+  }
+
+  const UI_CONFIG = loadUiConfig();
+
+  let scene, camera, renderer, avatarRoot, mixer;
+  let actions = {};
+  let activeAction = null;
+  let rigBones = null;
+  let smileMouthObj = null;     // 掛載於 Head 骨骼的 3D 微笑嘴巴
+  let useRigAnimation = false;
+  let currentState = 'wave';
+  let stateEnteredAt = 0;
+  let isBusy = false;
+  let isSpeaking = false;
+  let ttsEnabled = true;        // 預設開啟 AI 語音讀出
+  let hasUserMessages = false;
+
+  let recognition = null;
+  let isListening = false;
+
+  let idleCarouselTimer = null;
+  let talkingResetTimer = null;
+  let oneShotResetTimer = null;
+  let screenIdleTimer = null;
+
+  renderQuickQuestions();
+  initChatWelcome();
+  initVoiceRecognition();
+  init3D();
+  bindUserInteractionEvents();
+
+  // =========================================================================
+  // 2. 雙向廣東話語音系統（家長語音提問 STT ＋ AI 語音讀出 TTS）
+  // =========================================================================
+  function toggleTts() {
+    ttsEnabled = !ttsEnabled;
+    const btn = document.getElementById('tts-toggle-btn');
+    const icon = document.getElementById('tts-icon');
+    const label = document.getElementById('tts-label');
+
+    if (ttsEnabled) {
+      btn.classList.remove('tts-off');
+      btn.classList.add('tts-on');
+      icon.textContent = '🔊';
+      label.textContent = '語音開';
+    } else {
+      btn.classList.remove('tts-on');
+      btn.classList.add('tts-off');
+      icon.textContent = '🔇';
+      label.textContent = '語音關';
+      stopSpeaking();
+    }
+  }
+
+  function cleanTextForSpeech(text) {
+    return (text || '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/[#*|`_>~]/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function pickCantoneseVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    return (
+      voices.find((v) => /zh[-_]HK/i.test(v.lang) && /HiuGaai|HiuMaan|Google|Sin-ji/i.test(v.name)) ||
+      voices.find((v) => /zh[-_]HK/i.test(v.lang)) ||
+      voices.find((v) => /yue/i.test(v.lang)) ||
+      voices.find((v) => /zh[-_]TW/i.test(v.lang)) ||
+      voices.find((v) => /^zh/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => { pickCantoneseVoice(); };
+  }
+
+  function speakText(rawText, forceSpeak) {
+    if (!('speechSynthesis' in window)) return;
+    if (!ttsEnabled && !forceSpeak) return;
+
+    const clean = cleanTextForSpeech(rawText);
+    if (!clean) return;
+
+    stopSpeaking();
+    const utter = new SpeechSynthesisUtterance(clean);
+    const voice = pickCantoneseVoice();
+    if (voice) utter.voice = voice;
+    utter.lang = (voice && voice.lang) ? voice.lang : 'zh-HK';
+    utter.rate = 1.04;
+    utter.pitch = 1.08;
+
+    utter.onstart = () => {
+      isSpeaking = true;
+      clearTimeout(talkingResetTimer);
+      transitionToState('talking');
+    };
+    utter.onend = () => {
+      isSpeaking = false;
+      if (!isBusy && currentState === 'talking') {
+        playTemporaryState('happy', 2000);
+      }
+    };
+    utter.onerror = () => {
+      isSpeaking = false;
+    };
+
+    try {
+      window.speechSynthesis.speak(utter);
+    } catch (e) {
+      isSpeaking = false;
+    }
+  }
+
+  function stopSpeaking() {
+    isSpeaking = false;
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+
+  function initVoiceRecognition() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = document.getElementById('mic-btn');
+    if (!SpeechRec) {
+      if (micBtn) micBtn.style.display = 'none';
+      return;
+    }
+
+    recognition = new SpeechRec();
+    recognition.lang = 'zh-HK';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      isListening = true;
+      stopSpeaking();
+      micBtn.classList.add('listening');
+      document.getElementById('voice-hint').classList.add('show');
+      document.getElementById('voice-hint-text').textContent = '正在聆聽您的廣東話提問，講完會自動發送...';
+      resetScreenIdleTimer();
+    };
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      let isFinal = false;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+        if (event.results[i].isFinal) isFinal = true;
+      }
+      const inputField = document.getElementById('user-input');
+      inputField.value = transcript.trim();
+      if (isFinal && transcript.trim()) {
+        stopVoiceInput();
+        setTimeout(() => sendMessage(), 150);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      stopVoiceInput();
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
+        const inIframe = (window.self !== window.top);
+        showTempVoiceHint(
+          inIframe
+            ? '此網頁受 Google 內嵌安全框架限制無法啟用咪高峰；請直接按鍵盤語音鍵，或使用「獨立語音 Kiosk 版 (kiosk-voice.html)」。'
+            : '請在瀏覽器網址列允許麥克風權限後，再按一次咪高峰提問。'
+        );
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        showTempVoiceHint('語音辨識未能聽清，請再按一次咪講或直接輸入文字。');
+      }
+    };
+
+    recognition.onend = () => {
+      stopVoiceInput();
+    };
+  }
+
+  function showTempVoiceHint(msg) {
+    const hint = document.getElementById('voice-hint');
+    document.getElementById('voice-hint-text').textContent = msg;
+    hint.classList.add('show');
+    setTimeout(() => { if (!isListening) hint.classList.remove('show'); }, 3500);
+  }
+
+  function openPortalVoiceMode() {
+    const tokEl = document.getElementById('portal-voice-token');
+    const tok = tokEl ? tokEl.textContent.trim() : '';
+    const url = (tok && tok.indexOf('<?') === -1)
+      ? ('https://cwsjlyl.github.io/school-3d-avatar/portal-voice.html#token=' + encodeURIComponent(tok))
+      : 'https://cwsjlyl.github.io/school-3d-avatar/kiosk-voice.html';
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function toggleVoiceInput() {
+    if (isBusy) return;
+    // 若正在 Google Sites / Apps Script 的 iframe 內，直接帶上已驗證的家長通行碼開啟免封鎖語音視窗！
+    if (window.self !== window.top && typeof google !== 'undefined' && google.script && google.script.run) {
+      openPortalVoiceMode();
+      showTempVoiceHint('已為您在新分頁開啟全螢幕語音版（支援廣東話直接提問＋AI 朗讀）！');
+      return;
+    }
+    if (!recognition) {
+      showTempVoiceHint('此瀏覽器暫不支援網頁語音辨識，請改用 Chrome 或直接按鍵盤語音鍵。');
+      return;
+    }
+    if (isListening) {
+      try { recognition.stop(); } catch (e) {}
+      stopVoiceInput();
+    } else {
+      try {
+        document.getElementById('user-input').value = '';
+        recognition.start();
+      } catch (e) {
+        stopVoiceInput();
+        showTempVoiceHint('無法啟動咪高峰，請確認已允許麥克風權限。');
+      }
+    }
+  }
+
+  function stopVoiceInput() {
+    isListening = false;
+    const micBtn = document.getElementById('mic-btn');
+    if (micBtn) micBtn.classList.remove('listening');
+    document.getElementById('voice-hint').classList.remove('show');
+  }
+
+  // =========================================================================
+  // 3. THREE.JS 3D 場景、精準防拉扯 17 骨綁定 與 3D 微笑嘴巴
+  // =========================================================================
+  function init3D() {
+    const container = document.getElementById('canvas-container');
+    const width = container.clientWidth || 640;
+    const height = container.clientHeight || 420;
+
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(37, width / height, 0.1, 100);
+    camera.position.set(0, 1.02, 3.22);
+    camera.lookAt(0, 0.88, 0);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf0fdfa, 1.05);
+    hemiLight.position.set(0, 4, 0);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffef7, 0.85);
+    keyLight.position.set(2.2, 4.5, 3.4);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.42);
+    rimLight.position.set(-2.5, 2.2, -2.0);
+    scene.add(rimLight);
+
+    // 地面柔和投影
+    const shadowGeo = new THREE.CircleGeometry(0.52, 32);
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.16 });
+    const shadowDisc = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = 0.01;
+    scene.add(shadowDisc);
+
+    // 點擊小助手互動打招呼
+    container.addEventListener('click', () => {
+      if (isBusy) return;
+      const pick = Math.random() < 0.55 ? 'wave' : 'happy';
+      playTemporaryState(pick, 3200);
+    });
+
+    const loader = new THREE.GLTFLoader();
+    loader.load(
+      MODEL_URL,
+      function (gltf) { setupLoadedModel(gltf); },
+      null,
+      function (error) {
+        console.error('3D 模型載入失敗，啟用內建 3D 卡通小助手：', error);
+        buildFallbackAvatar();
+        startIdleCarousel();
+      }
+    );
+
+    window.addEventListener('resize', onWindowResize);
+  }
+
+  /**
+   * 精準 17 骨平滑綁定（依據實測腋下空隙曲線分離軀幹與手臂，徹底杜絕揮手拉扯衣服！）
+   * 並同時將原本張開的 O 型嘴巴改為溫暖可愛的 3D 微笑表情！
+   */
+  function buildAutoRiggedSkinnedMesh(sourceMesh) {
+    const geo = sourceMesh.geometry.clone();
+    geo.deleteAttribute('skinIndex');
+    geo.deleteAttribute('skinWeight');
+
+    const boneSpecs = [
+      { name: 'Hips',          parent: -1, pos: [ 0.000,  0.400, -0.052] },
+      { name: 'Spine',         parent:  0, pos: [ 0.000,  0.218,  0.000] },
+      { name: 'Chest',         parent:  1, pos: [ 0.000,  0.255,  0.000] },
+      { name: 'Neck',          parent:  2, pos: [ 0.000,  0.343,  0.000] },
+      { name: 'Head',          parent:  3, pos: [ 0.000,  0.134,  0.000] },
+      { name: 'LeftUpperArm',  parent:  2, pos: [ 0.175,  0.255,  0.000] },
+      { name: 'LeftForearm',   parent:  5, pos: [ 0.148, -0.228,  0.019] },
+      { name: 'LeftHand',      parent:  6, pos: [ 0.153, -0.211,  0.018] },
+      { name: 'RightUpperArm', parent:  2, pos: [-0.175,  0.255,  0.000] },
+      { name: 'RightForearm',  parent:  8, pos: [-0.148, -0.228,  0.019] },
+      { name: 'RightHand',     parent:  9, pos: [-0.153, -0.211,  0.018] },
+      { name: 'LeftThigh',     parent:  0, pos: [ 0.097, -0.048,  0.040] },
+      { name: 'LeftCalf',      parent: 11, pos: [ 0.000, -0.186,  0.000] },
+      { name: 'LeftFoot',      parent: 12, pos: [ 0.000, -0.094,  0.032] },
+      { name: 'RightThigh',    parent:  0, pos: [-0.097, -0.048,  0.040] },
+      { name: 'RightCalf',     parent: 14, pos: [ 0.000, -0.186,  0.000] },
+      { name: 'RightFoot',     parent: 15, pos: [ 0.000, -0.094,  0.032] }
+    ];
+
+    const bones = [];
+    const boneMap = {};
+    for (let i = 0; i < boneSpecs.length; i++) {
+      const b = new THREE.Bone();
+      b.name = boneSpecs[i].name;
+      b.position.set(boneSpecs[i].pos[0], boneSpecs[i].pos[1], boneSpecs[i].pos[2]);
+      bones.push(b);
+      boneMap[b.name] = b;
+    }
+    for (let i = 1; i < boneSpecs.length; i++) {
+      bones[boneSpecs[i].parent].add(bones[i]);
+    }
+
+    const posAttr = geo.attributes.position;
+    const vCount = posAttr.count;
+    const skinIndices = new Uint16Array(vCount * 4);
+    const skinWeights = new Float32Array(vCount * 4);
+
+    const shX = 0.175, shY = 1.128;
+    const armDx = 0.301, armDy = -0.439;
+    const armLenSq = armDx * armDx + armDy * armDy;
+
+    function smoothstep(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function assignWeights(idx, b0, w0, b1, w1, b2, w2) {
+      const sum = w0 + w1 + w2 || 1;
+      const o = idx * 4;
+      skinIndices[o]     = b0; skinWeights[o]     = w0 / sum;
+      skinIndices[o + 1] = b1; skinWeights[o + 1] = w1 / sum;
+      skinIndices[o + 2] = b2; skinWeights[o + 2] = w2 / sum;
+      skinIndices[o + 3] = 0;  skinWeights[o + 3] = 0;
+    }
+
+    for (let i = 0; i < vCount; i++) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      const ax = Math.abs(x);
+
+      // 1. 頭部與頸部（y >= 1.17）
+      if (y >= 1.17) {
+        const wHead = smoothstep(1.17, 1.26, y);
+        const wNeck = (1 - wHead) * 0.65;
+        const wChest = (1 - wHead) * 0.35;
+        assignWeights(i, 4, wHead, 3, wNeck, 2, wChest);
+        continue;
+      }
+
+      // 2. 嚴格腋下空隙分界線（實測：y=0.70 軀幹至 0.201、手臂起於 0.410；y=0.94 軀幹至 0.172、手臂起於 0.204）
+      //    確保衣服下擺與身體兩側 100% 鎖定在軀幹骨骼，絕不跟隨手臂拉扯！
+      const armSplitX = (y < 0.96)
+        ? (0.195 + (0.96 - y) * 0.48)
+        : 0.188;
+
+      if (ax > armSplitX && y > 0.50 && y < 1.17) {
+        const vx = ax - shX;
+        const vy = y - shY;
+        const t = (vx * armDx + vy * armDy) / armLenSq;
+        const isLeft = x >= 0;
+        const bUpper = isLeft ? 5 : 8;
+        const bFore  = isLeft ? 6 : 9;
+        const bHand  = isLeft ? 7 : 10;
+
+        if (y >= 0.97 && ax < 0.215) {
+          // 僅在真正肩線接縫做極窄平滑過渡
+          const wArm = smoothstep(0.188, 0.215, ax);
+          assignWeights(i, bUpper, wArm, 2, 1 - wArm, 0, 0);
+        } else if (t < 0.44) {
+          assignWeights(i, bUpper, 1, 0, 0, 0, 0);
+        } else if (t < 0.62) {
+          const wFore = smoothstep(0.44, 0.62, t);
+          assignWeights(i, bFore, wFore, bUpper, 1 - wFore, 0, 0);
+        } else if (t < 0.88) {
+          assignWeights(i, bFore, 1, 0, 0, 0, 0);
+        } else {
+          const wHand = smoothstep(0.88, 1.02, t);
+          assignWeights(i, bHand, wHand, bFore, 1 - wHand, 0, 0);
+        }
+        continue;
+      }
+
+      // 3. 雙腿（y < 0.42）
+      if (y < 0.42) {
+        const isLeft = x >= 0;
+        const bThigh = isLeft ? 11 : 14;
+        const bCalf  = isLeft ? 12 : 15;
+        const bFoot  = isLeft ? 13 : 16;
+
+        if (y > 0.34) {
+          const wHip = smoothstep(0.34, 0.42, y);
+          assignWeights(i, 0, wHip, bThigh, 1 - wHip, 0, 0);
+        } else if (y > 0.21) {
+          assignWeights(i, bThigh, 1, 0, 0, 0, 0);
+        } else if (y > 0.14) {
+          const wCalf = 1 - smoothstep(0.14, 0.21, y);
+          assignWeights(i, bCalf, wCalf, bThigh, 1 - wCalf, 0, 0);
+        } else if (y > 0.08) {
+          assignWeights(i, bCalf, 1, 0, 0, 0, 0);
+        } else {
+          const wFoot = 1 - smoothstep(0.04, 0.08, y);
+          assignWeights(i, bFoot, wFoot, bCalf, 1 - wFoot, 0, 0);
+        }
+        continue;
+      }
+
+      // 4. 軀幹（Hips -> Spine -> Chest）
+      if (y < 0.64) {
+        const wSpine = smoothstep(0.42, 0.64, y);
+        assignWeights(i, 1, wSpine, 0, 1 - wSpine, 0, 0);
+      } else if (y < 0.90) {
+        const wChest = smoothstep(0.64, 0.90, y);
+        assignWeights(i, 2, wChest, 1, 1 - wChest, 0, 0);
+      } else {
+        assignWeights(i, 2, 1, 0, 0, 0, 0);
+      }
+    }
+
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+
+    // 在離屏 Canvas 上以「精準色彩過濾」只將獨立粉紅 O 嘴像素補回臉部膚色 #f4cbb7
+    // 嚴格排除任何藍色像素，100% 不會誤染相鄰的藍色校褲！
+    function patchMouthTexture(material) {
+      const cloned = material.clone();
+      cloned.skinning = true;
+      if (cloned.map && cloned.map.image) {
+        try {
+          const img = cloned.map.image;
+          const cw = img.width || 512;
+          const ch = img.height || 512;
+          const canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, cw, ch);
+
+          const rx = Math.floor(cw * (124 / 512));
+          const ry = Math.floor(ch * (219 / 512));
+          const rw = Math.ceil(cw * (38 / 512));
+          const rh = Math.ceil(ch * (29 / 512));
+          const imgData = ctx.getImageData(rx, ry, rw, rh);
+          const d = imgData.data;
+
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            // 僅替換偏粉紅／紅褐色的張嘴像素，完整保留藍色褲子 (b > r) 與暗色頭髮
+            if (r > 130 && r > b + 18 && (r - g) > 25 && b < 180) {
+              d[i] = 244;     // #f4
+              d[i + 1] = 203; // #cb
+              d[i + 2] = 183; // #b7
+            }
+          }
+          ctx.putImageData(imgData, rx, ry);
+
+          const patchedTex = new THREE.CanvasTexture(canvas);
+          patchedTex.flipY = cloned.map.flipY;
+          patchedTex.encoding = cloned.map.encoding;
+          patchedTex.wrapS = cloned.map.wrapS;
+          patchedTex.wrapT = cloned.map.wrapT;
+          patchedTex.needsUpdate = true;
+          cloned.map = patchedTex;
+        } catch (e) {
+          console.warn('貼圖補色略過：', e);
+        }
+      }
+      return cloned;
+    }
+
+    const srcMat = sourceMesh.material;
+    const mat = Array.isArray(srcMat) ? srcMat.map(patchMouthTexture) : patchMouthTexture(srcMat);
+
+    const skinnedMesh = new THREE.SkinnedMesh(geo, mat);
+    skinnedMesh.name = 'AutoRiggedStudent';
+    skinnedMesh.castShadow = true;
+    skinnedMesh.receiveShadow = true;
+    skinnedMesh.frustumCulled = false;
+
+    // 在 Head 骨骼的自然嘴巴位置（兩頰之間、鼻子正下方）加上精緻 3D 彎月微笑
+    const smileCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-0.027,  0.006, -0.003),
+      new THREE.Vector3( 0.000, -0.009,  0.005),
+      new THREE.Vector3( 0.027,  0.006, -0.003)
+    );
+    const smileGeo = new THREE.TubeGeometry(smileCurve, 24, 0.0042, 10, false);
+    const smileMat = new THREE.MeshStandardMaterial({ color: 0xa84343, roughness: 0.45 });
+    smileMouthObj = new THREE.Mesh(smileGeo, smileMat);
+    smileMouthObj.position.set(0.0, -0.090, 0.199);
+    boneMap.Head.add(smileMouthObj);
+
+    const skeleton = new THREE.Skeleton(bones);
+    skinnedMesh.add(bones[0]);
+    skinnedMesh.bind(skeleton);
+
+    return { skinnedMesh, boneMap };
+  }
+
+  function setupLoadedModel(gltf) {
+    avatarRoot = new THREE.Group();
+    let targetMesh = null;
+    gltf.scene.traverse((obj) => {
+      if (!targetMesh && (obj.isSkinnedMesh || obj.isMesh)) targetMesh = obj;
+    });
+
+    if (targetMesh) {
+      const rigged = buildAutoRiggedSkinnedMesh(targetMesh);
+      rigBones = rigged.boneMap;
+      useRigAnimation = true;
+      normalizeAndCenter(rigged.skinnedMesh, avatarRoot);
+      scene.add(avatarRoot);
+    } else {
+      buildFallbackAvatar();
+    }
+
+    playTemporaryState('wave', 3400);
+    startIdleCarousel();
+  }
+
+  function normalizeAndCenter(obj, parentGroup) {
+    parentGroup.add(obj);
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    if (size.y > 0.001) {
+      const scaleFactor = 1.66 / size.y;
+      obj.scale.multiplyScalar(scaleFactor);
+      obj.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(obj);
+      const scaledCenter = new THREE.Vector3();
+      scaledBox.getCenter(scaledCenter);
+      obj.position.x -= scaledCenter.x;
+      obj.position.z -= scaledCenter.z;
+      obj.position.y -= scaledBox.min.y;
+    }
+  }
+
+  function buildFallbackAvatar() {
+    useRigAnimation = false;
+    avatarRoot = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.6 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    const shortsMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.7 });
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.52, 24), shirtMat);
+    torso.position.y = 0.85;
+    avatarRoot.add(torso);
+    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.25, 0.34, 24), shortsMat);
+    shorts.position.y = 0.45;
+    avatarRoot.add(shorts);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 28, 28), skinMat);
+    head.position.y = 1.35;
+    avatarRoot.add(head);
+    scene.add(avatarRoot);
+  }
+
+  function onWindowResize() {
+    const container = document.getElementById('canvas-container');
+    if (!container || !camera || !renderer) return;
+    const width = container.clientWidth || 640;
+    const height = container.clientHeight || 420;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+  }
+
+  // =========================================================================
+  // 4. 7 種流暢骨骼動作引擎（零衣服拉扯＋講話微笑嘴型同步）
+  // =========================================================================
+  const clock = new THREE.Clock();
+  let animTime = 0;
+
+  function lerpRot(bone, rx, ry, rz, alpha) {
+    if (!bone) return;
+    bone.rotation.x += (rx - bone.rotation.x) * alpha;
+    bone.rotation.y += (ry - bone.rotation.y) * alpha;
+    bone.rotation.z += (rz - bone.rotation.z) * alpha;
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.05);
+    animTime += delta;
+
+    if (rigBones && useRigAnimation) {
+      updateExpressiveRig(animTime, delta);
+    } else if (avatarRoot) {
+      avatarRoot.position.y = Math.sin(animTime * 2.2) * 0.02;
+    }
+
+    if (renderer && scene && camera) {
+      renderer.render(scene, camera);
+    }
+  }
+  animate();
+
+  function updateExpressiveRig(t, delta) {
+    const b = rigBones;
+    const a = Math.min(1, delta * 7.5);
+    const st = t - stateEnteredAt;
+
+    let rootY = 0;
+    let hipsRot = [0, 0, 0];
+    let spineRot = [0, 0, 0];
+    let chestRot = [0, 0, 0];
+    let headRot = [0, 0, 0];
+
+    let lArm = [0.05, 0, -0.40];
+    let lFore = [-0.14, 0, -0.05];
+    let lHand = [0, 0, 0];
+
+    let rArm = [0.05, 0, 0.40];
+    let rFore = [-0.14, 0, 0.05];
+    let rHand = [0, 0, 0];
+
+    let lThigh = [0, 0, 0];
+    let lCalf = [0, 0, 0];
+    let rThigh = [0, 0, 0];
+    let rCalf = [0, 0, 0];
+
+    if (currentState === 'wave') {
+      rootY = Math.abs(Math.sin(t * 4.2)) * 0.02;
+      spineRot = [0.02, 0.07, 0.05];
+      chestRot = [0.02, 0.05, 0.03];
+      headRot = [Math.sin(t * 4.0) * 0.05, -0.06 + Math.sin(t * 2.0) * 0.08, -0.09];
+      rArm = [-0.26, 0.10, -1.48 + Math.sin(t * 8.2) * 0.14];
+      rFore = [-0.24, 0.22, -0.32 + Math.sin(t * 8.2) * 0.38];
+      rHand = [0, 0, Math.sin(t * 8.2) * 0.24];
+      lArm = [0.06, 0, -0.36 + Math.sin(t * 2.8) * 0.05];
+      lFore = [-0.16, 0, -0.06];
+
+    } else if (currentState === 'thinking') {
+      rootY = Math.sin(t * 2.0) * 0.01;
+      spineRot = [0.03, -0.08, -0.03];
+      chestRot = [0.03, -0.07, -0.03];
+      headRot = [0.05 + Math.sin(t * 1.9) * 0.05, 0.13 + Math.sin(t * 1.1) * 0.10, 0.12];
+      rArm = [-0.88, 0.32, -0.18];
+      rFore = [-0.82, 0.32, 0.78 + Math.sin(t * 2.5) * 0.06];
+      rHand = [0.08, 0, 0.12];
+      lArm = [0.08, -0.08, -0.34];
+      lFore = [-0.30, 0, -0.20];
+
+    } else if (currentState === 'talking') {
+      rootY = Math.abs(Math.sin(t * 4.8)) * 0.018;
+      spineRot = [0.05, Math.sin(t * 2.1) * 0.09, Math.sin(t * 2.5) * 0.03];
+      chestRot = [0.03, Math.sin(t * 2.3) * 0.07, 0];
+      headRot = [0.04 + Math.sin(t * 5.0) * 0.07, Math.sin(t * 1.9) * 0.13, Math.sin(t * 3.0) * 0.05];
+
+      const gL = Math.sin(t * 4.2);
+      const gR = Math.sin(t * 4.2 + 1.8);
+      lArm = [-0.50 - gL * 0.20, -0.16, -0.18 + gL * 0.16];
+      lFore = [-0.58 - gL * 0.20, -0.14, -0.16];
+      lHand = [0, 0, gL * 0.16];
+
+      rArm = [-0.50 - gR * 0.20, 0.16, 0.18 - gR * 0.16];
+      rFore = [-0.58 - gR * 0.20, 0.14, 0.16];
+      rHand = [0, 0, -gR * 0.16];
+
+    } else if (currentState === 'happy') {
+      const jump = Math.abs(Math.sin(t * 6.0));
+      rootY = jump * 0.08;
+      spineRot = [-0.03, Math.sin(t * 3.0) * 0.09, Math.sin(t * 6.0) * 0.04];
+      headRot = [-0.06, Math.sin(t * 3.0) * 0.10, Math.sin(t * 6.0) * 0.07];
+      lArm = [-0.18, 0, 1.40 + Math.sin(t * 7.8) * 0.16];
+      lFore = [-0.18, 0, 0.20 + Math.sin(t * 7.8) * 0.16];
+      rArm = [-0.18, 0, -1.40 - Math.sin(t * 7.8) * 0.16];
+      rFore = [-0.18, 0, -0.20 - Math.sin(t * 7.8) * 0.16];
+      lThigh = [-jump * 0.15, 0, 0];
+      lCalf = [jump * 0.26, 0, 0];
+      rThigh = [-jump * 0.15, 0, 0];
+      rCalf = [jump * 0.26, 0, 0];
+
+    } else if (currentState === 'exercise') {
+      const lift = (Math.sin(t * 3.2) + 1) * 0.5;
+      rootY = lift * 0.04;
+      spineRot = [0, Math.sin(t * 1.6) * 0.08, Math.sin(t * 1.6) * 0.08];
+      chestRot = [0, 0, Math.sin(t * 1.6) * 0.06];
+      headRot = [-0.04 * lift, Math.sin(t * 1.6) * 0.10, Math.sin(t * 1.6) * 0.08];
+      lArm = [-0.14, 0, -0.32 + lift * 1.72];
+      lFore = [-0.14, 0, lift * 0.16];
+      rArm = [-0.14, 0, 0.32 - lift * 1.72];
+      rFore = [-0.14, 0, -lift * 0.16];
+
+    } else if (currentState === 'bow') {
+      const bowAmt = Math.sin(Math.min(Math.PI, st * 1.35));
+      spineRot = [bowAmt * 0.26, 0, 0];
+      chestRot = [bowAmt * 0.20, 0, 0];
+      headRot = [bowAmt * 0.22, 0, 0];
+      lArm = [bowAmt * 0.15, 0, -0.42];
+      rArm = [bowAmt * 0.15, 0, 0.42];
+
+    } else {
+      const breath = Math.sin(t * 2.1);
+      const sway = Math.sin(t * 1.0);
+      const look = Math.sin(t * 0.62) * 0.22;
+      rootY = breath * 0.011;
+      hipsRot = [0, sway * 0.04, sway * 0.018];
+      spineRot = [breath * 0.018, sway * 0.035, sway * 0.02];
+      chestRot = [breath * 0.02, sway * 0.025, 0];
+      headRot = [breath * 0.03, look, Math.sin(t * 0.78) * 0.055];
+      lArm = [0.05 + sway * 0.07, 0, -0.40 + breath * 0.03];
+      lFore = [-0.16 - breath * 0.03, 0, -0.05];
+      rArm = [0.05 - sway * 0.07, 0, 0.40 - breath * 0.03];
+      rFore = [-0.16 - breath * 0.03, 0, 0.05];
+    }
+
+    if (avatarRoot) avatarRoot.position.y += (rootY - avatarRoot.position.y) * a;
+    lerpRot(b.Hips, hipsRot[0], hipsRot[1], hipsRot[2], a);
+    lerpRot(b.Spine, spineRot[0], spineRot[1], spineRot[2], a);
+    lerpRot(b.Chest, chestRot[0], chestRot[1], chestRot[2], a);
+    lerpRot(b.Head, headRot[0], headRot[1], headRot[2], a);
+
+    lerpRot(b.LeftUpperArm, lArm[0], lArm[1], lArm[2], a);
+    lerpRot(b.LeftForearm, lFore[0], lFore[1], lFore[2], a);
+    lerpRot(b.LeftHand, lHand[0], lHand[1], lHand[2], a);
+
+    lerpRot(b.RightUpperArm, rArm[0], rArm[1], rArm[2], a);
+    lerpRot(b.RightForearm, rFore[0], rFore[1], rFore[2], a);
+    lerpRot(b.RightHand, rHand[0], rHand[1], rHand[2], a);
+
+    lerpRot(b.LeftThigh, lThigh[0], lThigh[1], lThigh[2], a);
+    lerpRot(b.LeftCalf, lCalf[0], lCalf[1], lCalf[2], a);
+    lerpRot(b.RightThigh, rThigh[0], rThigh[1], rThigh[2], a);
+    lerpRot(b.RightCalf, rCalf[0], rCalf[1], rCalf[2], a);
+
+    // 微笑嘴巴在講話時輕輕開合律動
+    if (smileMouthObj) {
+      const targetSmileY = (currentState === 'talking' || isSpeaking)
+        ? (1.0 + Math.abs(Math.sin(t * 12.0)) * 0.75)
+        : 1.0;
+      smileMouthObj.scale.y += (targetSmileY - smileMouthObj.scale.y) * 0.25;
+    }
+  }
+
+  function transitionToState(stateName) {
+    currentState = stateName;
+    stateEnteredAt = animTime;
+  }
+
+  function playTemporaryState(stateName, durationMs) {
+    clearTimeout(oneShotResetTimer);
+    transitionToState(stateName);
+    oneShotResetTimer = setTimeout(() => {
+      if (!isBusy && !isSpeaking && currentState === stateName) {
+        transitionToState('idle');
+      }
+    }, durationMs);
+  }
+
+  function startIdleCarousel() {
+    clearInterval(idleCarouselTimer);
+    const sequence = ['wave', 'idle', 'exercise', 'idle', 'bow', 'happy', 'idle'];
+    let seqIdx = 0;
+    idleCarouselTimer = setInterval(() => {
+      if (isBusy || isSpeaking || currentState === 'thinking' || currentState === 'talking') return;
+      const nextState = sequence[seqIdx % sequence.length];
+      seqIdx++;
+      if (nextState === 'wave' || nextState === 'bow' || nextState === 'happy') {
+        playTemporaryState(nextState, 3200);
+      } else if (nextState === 'exercise') {
+        playTemporaryState('exercise', 4200);
+      } else {
+        transitionToState('idle');
+      }
+    }, IDLE_CAROUSEL_MS);
+  }
+
+  // =========================================================================
+  // 5. 專業對話氣泡、Markdown 表格排版與互動邏輯
+  // =========================================================================
+  function renderQuickQuestions() {
+    const bar = document.getElementById('quick-questions-bar');
+    bar.innerHTML = '';
+
+    const themeMap = {
+      green:  'background:#ecfdf5; color:#065f46; border-color:#a7f3d0;',
+      blue:   'background:#eff6ff; color:#1e40af; border-color:#bfdbfe;',
+      purple: 'background:#f5f3ff; color:#5b21b6; border-color:#ddd6fe;',
+      yellow: 'background:#fffbeb; color:#92400e; border-color:#fde68a;'
+    };
+    const themeKeys = ['green', 'blue', 'purple', 'yellow'];
+
+    UI_CONFIG.quickQuestions.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quick-btn';
+      btn.style.cssText = themeMap[item.theme] || themeMap[themeKeys[idx % themeKeys.length]];
+      btn.textContent = (item.icon ? item.icon + ' ' : '') + item.label;
+      btn.addEventListener('click', () => sendQuickQuestion(item.question || item.label));
+      bar.appendChild(btn);
+    });
+  }
+
+  function initChatWelcome() {
+    const chatContainer = document.getElementById('chat-container');
+    chatContainer.innerHTML = '';
+    appendMessage(UI_CONFIG.welcomeMessage, 'assistant', true);
+  }
+
+  function escapeHtml(str) {
+    return (str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatReplyHtml(text) {
+    const lines = (text || '').split(/\r?\n/);
+    let htmlParts = [];
+    let inTable = false;
+    let tableRows = [];
+
+    function flushTable() {
+      if (!inTable || tableRows.length === 0) return;
+      let t = '<table>';
+      tableRows.forEach((cells, rIdx) => {
+        const tag = rIdx === 0 ? 'th' : 'td';
+        t += '<tr>' + cells.map((c) => '<' + tag + '>' + inlineFormat(c) + '</' + tag + '>').join('') + '</tr>';
+      });
+      t += '</table>';
+      htmlParts.push(t);
+      inTable = false;
+      tableRows = [];
+    }
+
+    function inlineFormat(s) {
+      return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (/^\|.*\|$/.test(trimmed)) {
+        // 略過 Markdown 表格分隔線 |---|---|
+        if (/^\|[\s:-]+\|$/.test(trimmed.replace(/\|/g, '|').replace(/[^|:\-\s]/g, ''))) {
+          inTable = true;
+          continue;
+        }
+        const cells = trimmed.slice(1, -1).split('|').map((c) => c.trim());
+        inTable = true;
+        tableRows.push(cells);
+        continue;
+      }
+      flushTable();
+      if (/^#{1,4}\s+/.test(trimmed)) {
+        htmlParts.push('<h4>' + inlineFormat(trimmed.replace(/^#{1,4}\s+/, '')) + '</h4>');
+      } else if (/^---+$/.test(trimmed)) {
+        htmlParts.push('<hr style="border:none;border-top:1px solid #e2e8f0;margin:0.45rem 0;">');
+      } else if (trimmed === '') {
+        htmlParts.push('<div style="height:0.35rem;"></div>');
+      } else {
+        htmlParts.push('<div>' + inlineFormat(lines[i]) + '</div>');
+      }
+    }
+    flushTable();
+    return htmlParts.join('');
+  }
+
+  function appendMessage(text, sender, isWelcome) {
+    const chatContainer = document.getElementById('chat-container');
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + sender;
+
+    if (sender === 'assistant') {
+      const meta = document.createElement('div');
+      meta.className = 'assistant-meta';
+      const tag = document.createElement('span');
+      tag.textContent = '🎓 校園小助手';
+      meta.appendChild(tag);
+
+      if (!isWelcome && ('speechSynthesis' in window)) {
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'replay-voice-btn';
+        replayBtn.textContent = '🔊 朗讀';
+        replayBtn.addEventListener('click', () => speakText(text, true));
+        meta.appendChild(replayBtn);
+      }
+      row.appendChild(meta);
+    }
+
+    const bubble = document.createElement('div');
+    bubble.className = 'message-bubble ' + (sender === 'user' ? 'user-message' : 'assistant-message');
+    bubble.innerHTML = sender === 'user' ? escapeHtml(text).replace(/\n/g, '<br>') : formatReplyHtml(text);
+
+    row.appendChild(bubble);
+    chatContainer.appendChild(row);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+  }
+
+  function appendTypingIndicator() {
+    const chatContainer = document.getElementById('chat-container');
+    const row = document.createElement('div');
+    row.id = 'typing-indicator';
+    row.className = 'msg-row assistant';
+    row.innerHTML =
+      '<div class="message-bubble assistant-message flex items-center gap-2">' +
+      '<span style="color:#0f766e;font-weight:700;">正在查閱學校最新資料</span>' +
+      '<span class="typing-dots"><span></span><span></span><span></span></span>' +
+      '</div>';
+    chatContainer.appendChild(row);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+  }
+
+  function removeTypingIndicator() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  function sendQuickQuestion(questionText) {
+    if (isBusy) return;
+    document.getElementById('user-input').value = questionText;
+    sendMessage();
+  }
+
+  function sendMessage() {
+    if (isBusy) return;
+    const inputField = document.getElementById('user-input');
+    const question = inputField.value.trim();
+    if (!question) return;
+
+    stopSpeaking();
+    clearTimeout(talkingResetTimer);
+    clearTimeout(oneShotResetTimer);
+    resetScreenIdleTimer();
+    hasUserMessages = true;
+
+    appendMessage(question, 'user', false);
+    inputField.value = '';
+    appendTypingIndicator();
+
+    transitionToState('thinking');
+    setLoadingState(true);
+
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      if (!PORTAL_TOKEN) {
+        removeTypingIndicator();
+        setLoadingState(false);
+        showPortalLock();
+        return;
+      }
+      fetch(GAS_API_URL + '?api=portal_ask&token=' + encodeURIComponent(PORTAL_TOKEN) + '&q=' + encodeURIComponent(question))
+        .then((r) => r.json())
+        .then((response) => {
+          removeTypingIndicator();
+          setLoadingState(false);
+          resetScreenIdleTimer();
+          if (response && response.code === 'UNAUTHORIZED') {
+            showPortalLock(response.reply);
+            return;
+          }
+          if (response && response.success) {
+            appendMessage(response.reply, 'assistant', false);
+            transitionToState('talking');
+            if (ttsEnabled) { speakText(response.reply, false); } else { scheduleReturnToIdle(); }
+          } else {
+            const fallbackMsg = (response && response.reply) || '唔好意思，請稍後再試或聯絡校務處（電話：2755 7180）查詢！';
+            appendMessage(fallbackMsg, 'assistant', false);
+            playTemporaryState('bow', 2600);
+            if (ttsEnabled) speakText(fallbackMsg, false);
+          }
+        })
+        .catch((err) => {
+          console.error('API 呼叫失敗：', err);
+          removeTypingIndicator();
+          setLoadingState(false);
+          resetScreenIdleTimer();
+          playTemporaryState('bow', 2600);
+          appendMessage('唔好意思，連線暫時繁忙，請稍後再試或聯絡校務處（電話：2755 7180）查詢，多謝您！', 'assistant', false);
+        });
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler((response) => {
+        removeTypingIndicator();
+        setLoadingState(false);
+        resetScreenIdleTimer();
+
+        if (response && response.success) {
+          appendMessage(response.reply, 'assistant', false);
+          transitionToState('talking');
+          if (ttsEnabled) {
+            speakText(response.reply, false);
+          } else {
+            scheduleReturnToIdle();
+          }
+        } else {
+          const fallbackMsg = (response && response.reply) || '唔好意思，請稍後再試或聯絡校務處（電話：2755 7180）查詢！';
+          appendMessage(fallbackMsg, 'assistant', false);
+          playTemporaryState('bow', 2600);
+          if (ttsEnabled) speakText(fallbackMsg, false);
+        }
+      })
+      .withFailureHandler((error) => {
+        console.error('GAS 呼叫失敗：', error);
+        removeTypingIndicator();
+        setLoadingState(false);
+        resetScreenIdleTimer();
+        playTemporaryState('bow', 2600);
+        appendMessage('唔好意思，我剛剛開咗少少小差，請您再問一次，或者直接聯絡校務處（電話：2755 7180）查詢，多謝您！', 'assistant', false);
+      })
+      .askAssistant(question);
+  }
+
+  function scheduleReturnToIdle() {
+    clearTimeout(talkingResetTimer);
+    talkingResetTimer = setTimeout(() => {
+      if (!isBusy && !isSpeaking && currentState === 'talking') {
+        playTemporaryState('happy', 2200);
+      }
+    }, 5500);
+  }
+
+  function setLoadingState(loading) {
+    isBusy = loading;
+    const sendBtn = document.getElementById('send-btn');
+    const sendText = document.getElementById('send-btn-text');
+    const micBtn = document.getElementById('mic-btn');
+    const userInput = document.getElementById('user-input');
+    const quickBtns = document.querySelectorAll('.quick-btn');
+
+    sendBtn.disabled = loading;
+    if (micBtn) micBtn.disabled = loading;
+    userInput.disabled = loading;
+    quickBtns.forEach((btn) => { btn.disabled = loading; });
+    sendText.textContent = loading ? '查詢中' : '發送';
+  }
+
+  // =========================================================================
+  // 6. Kiosk 私隱保護：60 秒無操作自動清空對話
+  // =========================================================================
+  function resetConversation() {
+    stopSpeaking();
+    stopVoiceInput();
+    clearTimeout(talkingResetTimer);
+    clearTimeout(oneShotResetTimer);
+    removeTypingIndicator();
+    initChatWelcome();
+    hasUserMessages = false;
+    document.getElementById('user-input').value = '';
+    playTemporaryState('wave', 3000);
+    resetScreenIdleTimer();
+  }
+
+  function resetScreenIdleTimer() {
+    clearTimeout(screenIdleTimer);
+    screenIdleTimer = setTimeout(() => {
+      if (hasUserMessages && !isBusy && !isSpeaking) {
+        resetConversation();
+      }
+    }, KIOSK_IDLE_RESET_MS);
+  }
+
+  function bindUserInteractionEvents() {
+    const inputField = document.getElementById('user-input');
+    inputField.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    ['click', 'touchstart', 'keydown', 'input'].forEach((evt) => {
+      document.addEventListener(evt, resetScreenIdleTimer, { passive: true });
+    });
+    const chatContainer = document.getElementById('chat-container');
+    chatContainer.addEventListener('scroll', resetScreenIdleTimer, { passive: true });
+    resetScreenIdleTimer();
+  }
+</script>
+</body>
+</html>
