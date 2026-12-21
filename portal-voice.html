@@ -828,17 +828,17 @@
 
     const loader = new THREE.GLTFLoader();
 
-    // 同時載入男學生（左側 x = -0.50）與女學生（右側 x = +0.50）並排互動
+    // 同時載入男學生（左側 x = -0.46，高 1.60）與女學生（右側 x = +0.46，高 1.46 視覺與男同學同齡等大！）
     loader.load(
       BOY_MODEL_URL,
-      function (gltf) { setupLoadedCharacter(gltf, { id: 'boy', isGirl: false, baseX: -0.50, baseRotY: 0.10, phase: 0.0 }); },
+      function (gltf) { setupLoadedCharacter(gltf, { id: 'boy', isGirl: false, baseX: -0.46, baseRotY: 0.10, phase: 0.0, targetH: 1.60 }); },
       null,
       function (err) { console.error('男學生 3D 模型載入失敗：', err); }
     );
 
     loader.load(
       GIRL_MODEL_URL,
-      function (gltf) { setupLoadedCharacter(gltf, { id: 'girl', isGirl: true, baseX: 0.50, baseRotY: -0.10, phase: 1.35 }); },
+      function (gltf) { setupLoadedCharacter(gltf, { id: 'girl', isGirl: true, baseX: 0.46, baseRotY: -0.10, phase: 1.35, targetH: 1.46 }); },
       null,
       function (err) { console.warn('女學生 3D 模型載入略過：', err); }
     );
@@ -847,14 +847,36 @@
   }
 
   /**
-   * 精準 17 骨平滑綁定（支援男、女學生：依據各自實測腋下與裙擺／衣擺曲線分離手臂，絕不拉扯衣服或校裙！）
+   * 精準 17 骨平滑綁定：
+   * - 男學生與女學生各自採用實測專屬關節座標（女學生肩關節位於 y=0.975、頸部 y=1.055、腰帶 y=0.700），
+   *   徹底消除手臂旋轉走位與拉扯白色上衣／百褶裙問題！
    */
   function buildAutoRiggedSkinnedMesh(sourceMesh, isGirl) {
     const geo = sourceMesh.geometry.clone();
     geo.deleteAttribute('skinIndex');
     geo.deleteAttribute('skinWeight');
 
-    const boneSpecs = [
+    const boneSpecs = isGirl ? [
+      // 女學生專屬 17 骨解剖座標（相對父骨位移，精準對齊 girl_student.glb 實測切片）
+      { name: 'Hips',          parent: -1, pos: [ 0.000,  0.480,  0.000] },
+      { name: 'Spine',         parent:  0, pos: [ 0.000,  0.220,  0.000] }, // world y=0.700 (格仔腰帶)
+      { name: 'Chest',         parent:  1, pos: [ 0.000,  0.160,  0.000] }, // world y=0.860 (胸口校徽)
+      { name: 'Neck',          parent:  2, pos: [ 0.000,  0.195,  0.000] }, // world y=1.055 (領口頸部)
+      { name: 'Head',          parent:  3, pos: [ 0.000,  0.105,  0.000] }, // world y=1.160 (頭部中心)
+      { name: 'LeftUpperArm',  parent:  2, pos: [ 0.188,  0.115,  0.000] }, // world (+0.188, 0.975) 真實左肩
+      { name: 'LeftForearm',   parent:  5, pos: [ 0.132, -0.170,  0.005] }, // world (+0.320, 0.805) 真實左肘
+      { name: 'LeftHand',      parent:  6, pos: [ 0.135, -0.165,  0.005] }, // world (+0.455, 0.640) 真實左腕
+      { name: 'RightUpperArm', parent:  2, pos: [-0.188,  0.115,  0.000] }, // world (-0.188, 0.975) 真實右肩
+      { name: 'RightForearm',  parent:  8, pos: [-0.132, -0.170,  0.005] }, // world (-0.320, 0.805) 真實右肘
+      { name: 'RightHand',     parent:  9, pos: [-0.135, -0.165,  0.005] }, // world (-0.455, 0.640) 真實右腕
+      { name: 'LeftThigh',     parent:  0, pos: [ 0.088, -0.100,  0.000] }, // world (+0.088, 0.380)
+      { name: 'LeftCalf',      parent: 11, pos: [ 0.000, -0.180,  0.000] }, // world (+0.088, 0.200)
+      { name: 'LeftFoot',      parent: 12, pos: [ 0.000, -0.130,  0.025] }, // world (+0.088, 0.070)
+      { name: 'RightThigh',    parent:  0, pos: [-0.088, -0.100,  0.000] },
+      { name: 'RightCalf',     parent: 14, pos: [ 0.000, -0.180,  0.000] },
+      { name: 'RightFoot',     parent: 15, pos: [ 0.000, -0.130,  0.025] }
+    ] : [
+      // 男學生專屬 17 骨解剖座標
       { name: 'Hips',          parent: -1, pos: [ 0.000,  0.400, -0.052] },
       { name: 'Spine',         parent:  0, pos: [ 0.000,  0.218,  0.000] },
       { name: 'Chest',         parent:  1, pos: [ 0.000,  0.255,  0.000] },
@@ -892,8 +914,11 @@
     const skinIndices = new Uint16Array(vCount * 4);
     const skinWeights = new Float32Array(vCount * 4);
 
-    const shX = 0.175, shY = 1.128;
-    const armDx = 0.301, armDy = -0.439;
+    // 各自手臂軸線向量（肩 → 腕）
+    const shX = isGirl ? 0.188 : 0.175;
+    const shY = isGirl ? 0.975 : 1.128;
+    const armDx = isGirl ? 0.267 : 0.301;
+    const armDy = isGirl ? -0.335 : -0.439;
     const armLenSq = armDx * armDx + armDy * armDy;
 
     function smoothstep(edge0, edge1, x) {
@@ -915,21 +940,24 @@
       const y = posAttr.getY(i);
       const ax = Math.abs(x);
 
-      // 1. 頭部與頸部（女學生雙麻花辮延伸至 y≈1.05 且位於兩頰內側 ax<0.21，保持跟隨頭部／上身自然擺動）
-      if (y >= 1.17) {
-        const wHead = smoothstep(1.17, 1.26, y);
+      // 1. 頭部與頸部（女學生頸部起於 y=1.045，男學生起於 y=1.17）
+      const neckStartY = isGirl ? 1.045 : 1.170;
+      const headFullY  = isGirl ? 1.125 : 1.260;
+      if (y >= neckStartY) {
+        const wHead = smoothstep(neckStartY, headFullY, y);
         const wNeck = (1 - wHead) * 0.65;
         const wChest = (1 - wHead) * 0.35;
         assignWeights(i, 4, wHead, 3, wNeck, 2, wChest);
         continue;
       }
 
-      // 2. 嚴格腋下與裙擺／衣擺分界線（女學生白百褶裙下擺較寬，分界線外移確保零拉扯裙擺！）
+      // 2. 嚴格手臂與軀幹（白色上衣／百褶裙）分界線：確保手臂活動時 0% 拉扯身體白色衫！
+      const armMaxY = isGirl ? 1.035 : 1.170;
       const armSplitX = isGirl
-        ? (y < 0.88 ? (0.215 + (0.88 - y) * 0.62) : (y < 0.98 ? 0.205 : 0.190))
+        ? (y < 0.85 ? (0.180 + (0.85 - y) * 0.60) : 0.194)
         : (y < 0.96 ? (0.195 + (0.96 - y) * 0.48) : 0.188);
 
-      if (ax > armSplitX && y > 0.50 && y < 1.17) {
+      if (ax > armSplitX && y > 0.50 && y < armMaxY) {
         const vx = ax - shX;
         const vy = y - shY;
         const t = (vx * armDx + vy * armDy) / armLenSq;
@@ -938,8 +966,12 @@
         const bFore  = isLeft ? 6 : 9;
         const bHand  = isLeft ? 7 : 10;
 
-        if (y >= 0.97 && ax < 0.220) {
-          const wArm = smoothstep(armSplitX, 0.220, ax);
+        const shoulderBlendMinY = isGirl ? 0.855 : 0.970;
+        const shoulderBlendMaxX = isGirl ? 0.228 : 0.220;
+
+        if (y >= shoulderBlendMinY && ax < shoulderBlendMaxX) {
+          // 僅在真正袖口／肩線接縫做平滑漸變，白色衫軀幹維持 100% 鎖定在 Chest！
+          const wArm = smoothstep(armSplitX, shoulderBlendMaxX, ax);
           assignWeights(i, bUpper, wArm, 2, 1 - wArm, 0, 0);
         } else if (t < 0.44) {
           assignWeights(i, bUpper, 1, 0, 0, 0, 0);
@@ -955,15 +987,16 @@
         continue;
       }
 
-      // 3. 雙腿（y < 0.42）
-      if (y < 0.42) {
+      // 3. 雙腿（女學生裙擺底約 y=0.38，以下為雙腿；男學生 y<0.42）
+      const legMaxY = isGirl ? 0.370 : 0.420;
+      if (y < legMaxY) {
         const isLeft = x >= 0;
         const bThigh = isLeft ? 11 : 14;
         const bCalf  = isLeft ? 12 : 15;
         const bFoot  = isLeft ? 13 : 16;
 
-        if (y > 0.34) {
-          const wHip = smoothstep(0.34, 0.42, y);
+        if (y > legMaxY - 0.08) {
+          const wHip = smoothstep(legMaxY - 0.08, legMaxY, y);
           assignWeights(i, 0, wHip, bThigh, 1 - wHip, 0, 0);
         } else if (y > 0.21) {
           assignWeights(i, bThigh, 1, 0, 0, 0, 0);
@@ -979,12 +1012,14 @@
         continue;
       }
 
-      // 4. 軀幹（Hips -> Spine -> Chest）
-      if (y < 0.64) {
-        const wSpine = smoothstep(0.42, 0.64, y);
+      // 4. 軀幹與校服（Hips -> Spine -> Chest 平滑過渡，完全不受手臂拉扯！）
+      const spineMidY = isGirl ? 0.700 : 0.640;
+      const chestTopY = isGirl ? 0.870 : 0.900;
+      if (y < spineMidY) {
+        const wSpine = smoothstep(legMaxY, spineMidY, y);
         assignWeights(i, 1, wSpine, 0, 1 - wSpine, 0, 0);
-      } else if (y < 0.90) {
-        const wChest = smoothstep(0.64, 0.90, y);
+      } else if (y < chestTopY) {
+        const wChest = smoothstep(spineMidY, chestTopY, y);
         assignWeights(i, 2, wChest, 1, 1 - wChest, 0, 0);
       } else {
         assignWeights(i, 2, 1, 0, 0, 0, 0);
@@ -1077,7 +1112,7 @@
     if (!targetMesh) return;
 
     const rigged = buildAutoRiggedSkinnedMesh(targetMesh, opts.isGirl);
-    normalizeAndCenter(rigged.skinnedMesh, root, 1.62);
+    normalizeAndCenter(rigged.skinnedMesh, root, opts.targetH || 1.60);
     root.position.set(opts.baseX, 0, 0);
     root.rotation.y = opts.baseRotY;
     scene.add(root);
