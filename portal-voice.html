@@ -368,7 +368,6 @@
 <body>
 
 <div id="app-container">
-  <!-- 模式 B 防外傳驗證鎖定畫面（未經學校 Google Sites 登入取得有效通行碼時顯示） -->
   <div id="portal-lock-overlay" style="display:none; position:absolute; inset:0; z-index:999; background:linear-gradient(155deg,#f0f9ff 0%,#ecfdf5 100%); align-items:center; justify-content:center; padding:2rem; text-align:center;">
     <div style="max-width:400px; background:#ffffff; border-radius:24px; padding:2rem 1.6rem; box-shadow:0 20px 50px rgba(12,74,110,0.16); border:1px solid #e2e8f0;">
       <div style="font-size:3rem; margin-bottom:0.6rem;">🔒</div>
@@ -458,7 +457,7 @@
 
 </div>
 
-<!-- 模式 B 防外傳獨立語音版：強制驗證來自學校 Google Sites 登入頁簽發的 2 小時通行碼 -->
+<!-- 模式 B 防外傳獨立語音版（男女雙人 3D 小助手並排） -->
 <script>
   var GAS_API_URL = "https://script.google.com/macros/s/AKfycbzAFPCAZIUz8465R9xwE0FS1OVA2w3bW-0t1Wr71yzHpawNnm76pOkZjedcFoEn-hIO/exec";
   var PORTAL_TOKEN = "";
@@ -467,22 +466,16 @@
     if (m && m[1]) {
       PORTAL_TOKEN = m[1];
       try { sessionStorage.setItem("cwsj_portal_tok", PORTAL_TOKEN); } catch (e) {}
-      // 隱藏網址列上的通行碼，防止誤截圖外傳
       try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
     } else {
       try { PORTAL_TOKEN = sessionStorage.getItem("cwsj_portal_tok") || ""; } catch (e) {}
     }
   })();
-
   function showPortalLock(msg) {
     var el = document.getElementById("portal-lock-overlay");
-    if (msg) {
-      var p = document.getElementById("portal-lock-msg");
-      if (p) p.textContent = msg;
-    }
+    if (msg) { var p = document.getElementById("portal-lock-msg"); if (p) p.textContent = msg; }
     if (el) el.style.display = "flex";
   }
-
   function applySchoolBg(uri) {
     if (uri && typeof uri === 'string' && uri.indexOf('data:image/') === 0) {
       var bgLayer = document.getElementById('school-bg-layer');
@@ -493,7 +486,6 @@
       }
     }
   }
-
   if (!PORTAL_TOKEN) {
     showPortalLock();
   } else {
@@ -515,9 +507,7 @@
           if (!hasUserMessages) initChatWelcome();
         }
       })
-      .catch(function(e) {
-        console.warn("驗證連線失敗：", e);
-      });
+      .catch(function(e) { console.warn("驗證連線失敗：", e); });
   }
 </script>
 
@@ -525,7 +515,8 @@
   // =========================================================================
   // 1. 全域設定與狀態管理
   // =========================================================================
-  const MODEL_URL = 'https://cwsjlyl.github.io/school-3d-avatar/student.glb';
+  const BOY_MODEL_URL  = 'https://cwsjlyl.github.io/school-3d-avatar/student.glb';
+  const GIRL_MODEL_URL = 'https://cwsjlyl.github.io/school-3d-avatar/girl_student.glb';
   const KIOSK_IDLE_RESET_MS = 60000;
   const IDLE_CAROUSEL_MS = 10000;
 
@@ -559,12 +550,8 @@
 
   const UI_CONFIG = loadUiConfig();
 
-  let scene, camera, renderer, avatarRoot, mixer;
-  let actions = {};
-  let activeAction = null;
-  let rigBones = null;
-  let smileMouthObj = null;     // 掛載於 Head 骨骼的 3D 微笑嘴巴
-  let useRigAnimation = false;
+  let scene, camera, renderer;
+  let avatars = [];             // 雙人小助手陣列：[{ id, root, bones, smileMouth, isGirl, baseX, baseRotY, phase }]
   let currentState = 'wave';
   let stateEnteredAt = 0;
   let isBusy = false;
@@ -747,7 +734,7 @@
   function openPortalVoiceMode() {
     const tokEl = document.getElementById('portal-voice-token');
     const tok = tokEl ? tokEl.textContent.trim() : '';
-    const url = (tok && tok.indexOf('<?') === -1)
+    const url = (tok && tok.indexOf('<' + '?') === -1)
       ? ('https://cwsjlyl.github.io/school-3d-avatar/portal-voice.html#token=' + encodeURIComponent(tok))
       : 'https://cwsjlyl.github.io/school-3d-avatar/kiosk-voice.html';
     window.open(url, '_blank', 'noopener');
@@ -796,9 +783,10 @@
 
     scene = new THREE.Scene();
 
-    camera = new THREE.PerspectiveCamera(37, width / height, 0.1, 100);
-    camera.position.set(0, 1.02, 3.22);
-    camera.lookAt(0, 0.88, 0);
+    // 鏡頭略為拉遠以完美構圖並排顯示男、女兩位校園 3D 小助手與後方主校舍
+    camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    camera.position.set(0, 1.00, 3.68);
+    camera.lookAt(0, 0.85, 0);
 
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
@@ -808,28 +796,30 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf0fdfa, 1.05);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf0fdfa, 1.08);
     hemiLight.position.set(0, 4, 0);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffef7, 0.85);
-    keyLight.position.set(2.2, 4.5, 3.4);
+    const keyLight = new THREE.DirectionalLight(0xfffef7, 0.86);
+    keyLight.position.set(2.2, 4.5, 3.6);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.42);
+    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.44);
     rimLight.position.set(-2.5, 2.2, -2.0);
     scene.add(rimLight);
 
-    // 地面柔和投影
-    const shadowGeo = new THREE.CircleGeometry(0.52, 32);
-    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.16 });
-    const shadowDisc = new THREE.Mesh(shadowGeo, shadowMat);
-    shadowDisc.rotation.x = -Math.PI / 2;
-    shadowDisc.position.y = 0.01;
-    scene.add(shadowDisc);
+    // 雙人地面柔和投影圓盤（左男右女）
+    [-0.50, 0.50].forEach((sx) => {
+      const shadowGeo = new THREE.CircleGeometry(0.42, 32);
+      const shadowMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.15 });
+      const shadowDisc = new THREE.Mesh(shadowGeo, shadowMat);
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.set(sx, 0.01, 0);
+      scene.add(shadowDisc);
+    });
 
-    // 點擊小助手互動打招呼
+    // 點擊舞台上的小助手，兩人一起熱情揮手或開心歡呼
     container.addEventListener('click', () => {
       if (isBusy) return;
       const pick = Math.random() < 0.55 ? 'wave' : 'happy';
@@ -837,25 +827,29 @@
     });
 
     const loader = new THREE.GLTFLoader();
+
+    // 同時載入男學生（左側 x = -0.50）與女學生（右側 x = +0.50）並排互動
     loader.load(
-      MODEL_URL,
-      function (gltf) { setupLoadedModel(gltf); },
+      BOY_MODEL_URL,
+      function (gltf) { setupLoadedCharacter(gltf, { id: 'boy', isGirl: false, baseX: -0.50, baseRotY: 0.10, phase: 0.0 }); },
       null,
-      function (error) {
-        console.error('3D 模型載入失敗，啟用內建 3D 卡通小助手：', error);
-        buildFallbackAvatar();
-        startIdleCarousel();
-      }
+      function (err) { console.error('男學生 3D 模型載入失敗：', err); }
+    );
+
+    loader.load(
+      GIRL_MODEL_URL,
+      function (gltf) { setupLoadedCharacter(gltf, { id: 'girl', isGirl: true, baseX: 0.50, baseRotY: -0.10, phase: 1.35 }); },
+      null,
+      function (err) { console.warn('女學生 3D 模型載入略過：', err); }
     );
 
     window.addEventListener('resize', onWindowResize);
   }
 
   /**
-   * 精準 17 骨平滑綁定（依據實測腋下空隙曲線分離軀幹與手臂，徹底杜絕揮手拉扯衣服！）
-   * 並同時將原本張開的 O 型嘴巴改為溫暖可愛的 3D 微笑表情！
+   * 精準 17 骨平滑綁定（支援男、女學生：依據各自實測腋下與裙擺／衣擺曲線分離手臂，絕不拉扯衣服或校裙！）
    */
-  function buildAutoRiggedSkinnedMesh(sourceMesh) {
+  function buildAutoRiggedSkinnedMesh(sourceMesh, isGirl) {
     const geo = sourceMesh.geometry.clone();
     geo.deleteAttribute('skinIndex');
     geo.deleteAttribute('skinWeight');
@@ -921,7 +915,7 @@
       const y = posAttr.getY(i);
       const ax = Math.abs(x);
 
-      // 1. 頭部與頸部（y >= 1.17）
+      // 1. 頭部與頸部（女學生雙麻花辮延伸至 y≈1.05 且位於兩頰內側 ax<0.21，保持跟隨頭部／上身自然擺動）
       if (y >= 1.17) {
         const wHead = smoothstep(1.17, 1.26, y);
         const wNeck = (1 - wHead) * 0.65;
@@ -930,11 +924,10 @@
         continue;
       }
 
-      // 2. 嚴格腋下空隙分界線（實測：y=0.70 軀幹至 0.201、手臂起於 0.410；y=0.94 軀幹至 0.172、手臂起於 0.204）
-      //    確保衣服下擺與身體兩側 100% 鎖定在軀幹骨骼，絕不跟隨手臂拉扯！
-      const armSplitX = (y < 0.96)
-        ? (0.195 + (0.96 - y) * 0.48)
-        : 0.188;
+      // 2. 嚴格腋下與裙擺／衣擺分界線（女學生白百褶裙下擺較寬，分界線外移確保零拉扯裙擺！）
+      const armSplitX = isGirl
+        ? (y < 0.88 ? (0.215 + (0.88 - y) * 0.62) : (y < 0.98 ? 0.205 : 0.190))
+        : (y < 0.96 ? (0.195 + (0.96 - y) * 0.48) : 0.188);
 
       if (ax > armSplitX && y > 0.50 && y < 1.17) {
         const vx = ax - shX;
@@ -945,9 +938,8 @@
         const bFore  = isLeft ? 6 : 9;
         const bHand  = isLeft ? 7 : 10;
 
-        if (y >= 0.97 && ax < 0.215) {
-          // 僅在真正肩線接縫做極窄平滑過渡
-          const wArm = smoothstep(0.188, 0.215, ax);
+        if (y >= 0.97 && ax < 0.220) {
+          const wArm = smoothstep(armSplitX, 0.220, ax);
           assignWeights(i, bUpper, wArm, 2, 1 - wArm, 0, 0);
         } else if (t < 0.44) {
           assignWeights(i, bUpper, 1, 0, 0, 0, 0);
@@ -1002,12 +994,11 @@
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
     geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
 
-    // 在離屏 Canvas 上以「精準色彩過濾」只將獨立粉紅 O 嘴像素補回臉部膚色 #f4cbb7
-    // 嚴格排除任何藍色像素，100% 不會誤染相鄰的藍色校褲！
-    function patchMouthTexture(material) {
+    // 男學生專屬：色彩過濾只補回粉紅 O 嘴像素（不影響藍褲）；女學生原本即為甜美微笑貼圖，原樣保留！
+    function prepareMaterial(material) {
       const cloned = material.clone();
       cloned.skinning = true;
-      if (cloned.map && cloned.map.image) {
+      if (!isGirl && cloned.map && cloned.map.image) {
         try {
           const img = cloned.map.image;
           const cw = img.width || 512;
@@ -1027,11 +1018,8 @@
 
           for (let i = 0; i < d.length; i += 4) {
             const r = d[i], g = d[i + 1], b = d[i + 2];
-            // 僅替換偏粉紅／紅褐色的張嘴像素，完整保留藍色褲子 (b > r) 與暗色頭髮
             if (r > 130 && r > b + 18 && (r - g) > 25 && b < 180) {
-              d[i] = 244;     // #f4
-              d[i + 1] = 203; // #cb
-              d[i + 2] = 183; // #b7
+              d[i] = 244; d[i + 1] = 203; d[i + 2] = 183;
             }
           }
           ctx.putImageData(imgData, rx, ry);
@@ -1051,62 +1039,74 @@
     }
 
     const srcMat = sourceMesh.material;
-    const mat = Array.isArray(srcMat) ? srcMat.map(patchMouthTexture) : patchMouthTexture(srcMat);
+    const mat = Array.isArray(srcMat) ? srcMat.map(prepareMaterial) : prepareMaterial(srcMat);
 
     const skinnedMesh = new THREE.SkinnedMesh(geo, mat);
-    skinnedMesh.name = 'AutoRiggedStudent';
+    skinnedMesh.name = isGirl ? 'AutoRiggedGirlStudent' : 'AutoRiggedBoyStudent';
     skinnedMesh.castShadow = true;
     skinnedMesh.receiveShadow = true;
     skinnedMesh.frustumCulled = false;
 
-    // 在 Head 骨骼的自然嘴巴位置（兩頰之間、鼻子正下方）加上精緻 3D 彎月微笑
-    const smileCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(-0.027,  0.006, -0.003),
-      new THREE.Vector3( 0.000, -0.009,  0.005),
-      new THREE.Vector3( 0.027,  0.006, -0.003)
-    );
-    const smileGeo = new THREE.TubeGeometry(smileCurve, 24, 0.0042, 10, false);
-    const smileMat = new THREE.MeshStandardMaterial({ color: 0xa84343, roughness: 0.45 });
-    smileMouthObj = new THREE.Mesh(smileGeo, smileMat);
-    smileMouthObj.position.set(0.0, -0.090, 0.199);
-    boneMap.Head.add(smileMouthObj);
+    let smileObj = null;
+    if (!isGirl) {
+      const smileCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-0.027,  0.006, -0.003),
+        new THREE.Vector3( 0.000, -0.009,  0.005),
+        new THREE.Vector3( 0.027,  0.006, -0.003)
+      );
+      const smileGeo = new THREE.TubeGeometry(smileCurve, 24, 0.0042, 10, false);
+      const smileMat = new THREE.MeshStandardMaterial({ color: 0xa84343, roughness: 0.45 });
+      smileObj = new THREE.Mesh(smileGeo, smileMat);
+      smileObj.position.set(0.0, -0.090, 0.199);
+      boneMap.Head.add(smileObj);
+    }
 
     const skeleton = new THREE.Skeleton(bones);
     skinnedMesh.add(bones[0]);
     skinnedMesh.bind(skeleton);
 
-    return { skinnedMesh, boneMap };
+    return { skinnedMesh, boneMap, smileObj };
   }
 
-  function setupLoadedModel(gltf) {
-    avatarRoot = new THREE.Group();
+  function setupLoadedCharacter(gltf, opts) {
+    const root = new THREE.Group();
     let targetMesh = null;
     gltf.scene.traverse((obj) => {
       if (!targetMesh && (obj.isSkinnedMesh || obj.isMesh)) targetMesh = obj;
     });
+    if (!targetMesh) return;
 
-    if (targetMesh) {
-      const rigged = buildAutoRiggedSkinnedMesh(targetMesh);
-      rigBones = rigged.boneMap;
-      useRigAnimation = true;
-      normalizeAndCenter(rigged.skinnedMesh, avatarRoot);
-      scene.add(avatarRoot);
-    } else {
-      buildFallbackAvatar();
+    const rigged = buildAutoRiggedSkinnedMesh(targetMesh, opts.isGirl);
+    normalizeAndCenter(rigged.skinnedMesh, root, 1.62);
+    root.position.set(opts.baseX, 0, 0);
+    root.rotation.y = opts.baseRotY;
+    scene.add(root);
+
+    avatars.push({
+      id: opts.id,
+      isGirl: opts.isGirl,
+      root: root,
+      bones: rigged.boneMap,
+      smileMouth: rigged.smileObj,
+      baseX: opts.baseX,
+      baseRotY: opts.baseRotY,
+      phase: opts.phase
+    });
+
+    if (avatars.length === 1) {
+      playTemporaryState('wave', 3600);
+      startIdleCarousel();
     }
-
-    playTemporaryState('wave', 3400);
-    startIdleCarousel();
   }
 
-  function normalizeAndCenter(obj, parentGroup) {
+  function normalizeAndCenter(obj, parentGroup, targetH) {
     parentGroup.add(obj);
     obj.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(obj);
     const size = new THREE.Vector3();
     box.getSize(size);
     if (size.y > 0.001) {
-      const scaleFactor = 1.66 / size.y;
+      const scaleFactor = (targetH || 1.62) / size.y;
       obj.scale.multiplyScalar(scaleFactor);
       obj.updateMatrixWorld(true);
       const scaledBox = new THREE.Box3().setFromObject(obj);
@@ -1164,10 +1164,8 @@
     const delta = Math.min(clock.getDelta(), 0.05);
     animTime += delta;
 
-    if (rigBones && useRigAnimation) {
-      updateExpressiveRig(animTime, delta);
-    } else if (avatarRoot) {
-      avatarRoot.position.y = Math.sin(animTime * 2.2) * 0.02;
+    for (let i = 0; i < avatars.length; i++) {
+      updateExpressiveRig(avatars[i], animTime, delta);
     }
 
     if (renderer && scene && camera) {
@@ -1176,10 +1174,12 @@
   }
   animate();
 
-  function updateExpressiveRig(t, delta) {
-    const b = rigBones;
+  function updateExpressiveRig(charObj, globalT, delta) {
+    const b = charObj.bones;
+    const isGirl = charObj.isGirl;
+    const t = globalT + charObj.phase;
     const a = Math.min(1, delta * 7.5);
-    const st = t - stateEnteredAt;
+    const st = globalT - stateEnteredAt;
 
     let rootY = 0;
     let hipsRot = [0, 0, 0];
@@ -1201,28 +1201,45 @@
     let rCalf = [0, 0, 0];
 
     if (currentState === 'wave') {
+      // 雙人對稱熱情揮手（男舉右手、女舉左手，彼此呼應超有活力！）
       rootY = Math.abs(Math.sin(t * 4.2)) * 0.02;
-      spineRot = [0.02, 0.07, 0.05];
-      chestRot = [0.02, 0.05, 0.03];
-      headRot = [Math.sin(t * 4.0) * 0.05, -0.06 + Math.sin(t * 2.0) * 0.08, -0.09];
-      rArm = [-0.26, 0.10, -1.48 + Math.sin(t * 8.2) * 0.14];
-      rFore = [-0.24, 0.22, -0.32 + Math.sin(t * 8.2) * 0.38];
-      rHand = [0, 0, Math.sin(t * 8.2) * 0.24];
-      lArm = [0.06, 0, -0.36 + Math.sin(t * 2.8) * 0.05];
-      lFore = [-0.16, 0, -0.06];
+      const side = isGirl ? -1 : 1;
+      spineRot = [0.02, 0.07 * side, 0.05 * side];
+      chestRot = [0.02, 0.05 * side, 0.03 * side];
+      headRot = [Math.sin(t * 4.0) * 0.05, -0.06 * side + Math.sin(t * 2.0) * 0.08, -0.09 * side];
+      if (!isGirl) {
+        rArm = [-0.26, 0.10, -1.48 + Math.sin(t * 8.2) * 0.14];
+        rFore = [-0.24, 0.22, -0.32 + Math.sin(t * 8.2) * 0.38];
+        rHand = [0, 0, Math.sin(t * 8.2) * 0.24];
+        lArm = [0.06, 0, -0.36 + Math.sin(t * 2.8) * 0.05];
+      } else {
+        lArm = [-0.26, -0.10, 1.48 - Math.sin(t * 8.2) * 0.14];
+        lFore = [-0.24, -0.22, 0.32 - Math.sin(t * 8.2) * 0.38];
+        lHand = [0, 0, -Math.sin(t * 8.2) * 0.24];
+        rArm = [0.06, 0, 0.36 - Math.sin(t * 2.8) * 0.05];
+      }
 
     } else if (currentState === 'thinking') {
+      // 雙人對稱托腮思考
       rootY = Math.sin(t * 2.0) * 0.01;
-      spineRot = [0.03, -0.08, -0.03];
-      chestRot = [0.03, -0.07, -0.03];
-      headRot = [0.05 + Math.sin(t * 1.9) * 0.05, 0.13 + Math.sin(t * 1.1) * 0.10, 0.12];
-      rArm = [-0.88, 0.32, -0.18];
-      rFore = [-0.82, 0.32, 0.78 + Math.sin(t * 2.5) * 0.06];
-      rHand = [0.08, 0, 0.12];
-      lArm = [0.08, -0.08, -0.34];
-      lFore = [-0.30, 0, -0.20];
+      const side = isGirl ? -1 : 1;
+      spineRot = [0.03, -0.08 * side, -0.03 * side];
+      chestRot = [0.03, -0.07 * side, -0.03 * side];
+      headRot = [0.05 + Math.sin(t * 1.9) * 0.05, 0.13 * side + Math.sin(t * 1.1) * 0.09, 0.12 * side];
+      if (!isGirl) {
+        rArm = [-0.88, 0.32, -0.18];
+        rFore = [-0.82, 0.32, 0.78 + Math.sin(t * 2.5) * 0.06];
+        lArm = [0.08, -0.08, -0.34];
+        lFore = [-0.30, 0, -0.20];
+      } else {
+        lArm = [-0.88, -0.32, 0.18];
+        lFore = [-0.82, -0.32, -0.78 - Math.sin(t * 2.5) * 0.06];
+        rArm = [0.08, 0.08, 0.34];
+        rFore = [-0.30, 0, 0.20];
+      }
 
     } else if (currentState === 'talking') {
+      // 雙人一搭一唱生動講解
       rootY = Math.abs(Math.sin(t * 4.8)) * 0.018;
       spineRot = [0.05, Math.sin(t * 2.1) * 0.09, Math.sin(t * 2.5) * 0.03];
       chestRot = [0.03, Math.sin(t * 2.3) * 0.07, 0];
@@ -1240,41 +1257,41 @@
 
     } else if (currentState === 'happy') {
       const jump = Math.abs(Math.sin(t * 6.0));
-      rootY = jump * 0.08;
+      rootY = jump * 0.075;
       spineRot = [-0.03, Math.sin(t * 3.0) * 0.09, Math.sin(t * 6.0) * 0.04];
       headRot = [-0.06, Math.sin(t * 3.0) * 0.10, Math.sin(t * 6.0) * 0.07];
-      lArm = [-0.18, 0, 1.40 + Math.sin(t * 7.8) * 0.16];
-      lFore = [-0.18, 0, 0.20 + Math.sin(t * 7.8) * 0.16];
-      rArm = [-0.18, 0, -1.40 - Math.sin(t * 7.8) * 0.16];
-      rFore = [-0.18, 0, -0.20 - Math.sin(t * 7.8) * 0.16];
-      lThigh = [-jump * 0.15, 0, 0];
-      lCalf = [jump * 0.26, 0, 0];
-      rThigh = [-jump * 0.15, 0, 0];
-      rCalf = [jump * 0.26, 0, 0];
+      lArm = [-0.18, 0, 1.38 + Math.sin(t * 7.8) * 0.15];
+      lFore = [-0.18, 0, 0.20 + Math.sin(t * 7.8) * 0.15];
+      rArm = [-0.18, 0, -1.38 - Math.sin(t * 7.8) * 0.15];
+      rFore = [-0.18, 0, -0.20 - Math.sin(t * 7.8) * 0.15];
+      lThigh = [-jump * 0.14, 0, 0];
+      lCalf = [jump * 0.24, 0, 0];
+      rThigh = [-jump * 0.14, 0, 0];
+      rCalf = [jump * 0.24, 0, 0];
 
     } else if (currentState === 'exercise') {
       const lift = (Math.sin(t * 3.2) + 1) * 0.5;
-      rootY = lift * 0.04;
+      rootY = lift * 0.038;
       spineRot = [0, Math.sin(t * 1.6) * 0.08, Math.sin(t * 1.6) * 0.08];
       chestRot = [0, 0, Math.sin(t * 1.6) * 0.06];
       headRot = [-0.04 * lift, Math.sin(t * 1.6) * 0.10, Math.sin(t * 1.6) * 0.08];
-      lArm = [-0.14, 0, -0.32 + lift * 1.72];
+      lArm = [-0.14, 0, -0.32 + lift * 1.68];
       lFore = [-0.14, 0, lift * 0.16];
-      rArm = [-0.14, 0, 0.32 - lift * 1.72];
+      rArm = [-0.14, 0, 0.32 - lift * 1.68];
       rFore = [-0.14, 0, -lift * 0.16];
 
     } else if (currentState === 'bow') {
       const bowAmt = Math.sin(Math.min(Math.PI, st * 1.35));
-      spineRot = [bowAmt * 0.26, 0, 0];
-      chestRot = [bowAmt * 0.20, 0, 0];
-      headRot = [bowAmt * 0.22, 0, 0];
+      spineRot = [bowAmt * 0.25, 0, 0];
+      chestRot = [bowAmt * 0.19, 0, 0];
+      headRot = [bowAmt * 0.21, 0, 0];
       lArm = [bowAmt * 0.15, 0, -0.42];
       rArm = [bowAmt * 0.15, 0, 0.42];
 
     } else {
       const breath = Math.sin(t * 2.1);
       const sway = Math.sin(t * 1.0);
-      const look = Math.sin(t * 0.62) * 0.22;
+      const look = Math.sin(t * 0.62) * 0.20;
       rootY = breath * 0.011;
       hipsRot = [0, sway * 0.04, sway * 0.018];
       spineRot = [breath * 0.018, sway * 0.035, sway * 0.02];
@@ -1286,7 +1303,7 @@
       rFore = [-0.16 - breath * 0.03, 0, 0.05];
     }
 
-    if (avatarRoot) avatarRoot.position.y += (rootY - avatarRoot.position.y) * a;
+    charObj.root.position.y += (rootY - charObj.root.position.y) * a;
     lerpRot(b.Hips, hipsRot[0], hipsRot[1], hipsRot[2], a);
     lerpRot(b.Spine, spineRot[0], spineRot[1], spineRot[2], a);
     lerpRot(b.Chest, chestRot[0], chestRot[1], chestRot[2], a);
@@ -1305,12 +1322,11 @@
     lerpRot(b.RightThigh, rThigh[0], rThigh[1], rThigh[2], a);
     lerpRot(b.RightCalf, rCalf[0], rCalf[1], rCalf[2], a);
 
-    // 微笑嘴巴在講話時輕輕開合律動
-    if (smileMouthObj) {
+    if (charObj.smileMouth) {
       const targetSmileY = (currentState === 'talking' || isSpeaking)
         ? (1.0 + Math.abs(Math.sin(t * 12.0)) * 0.75)
         : 1.0;
-      smileMouthObj.scale.y += (targetSmileY - smileMouthObj.scale.y) * 0.25;
+      charObj.smileMouth.scale.y += (targetSmileY - charObj.smileMouth.scale.y) * 0.25;
     }
   }
 
@@ -1516,22 +1532,14 @@
     setLoadingState(true);
 
     if (typeof google === 'undefined' || !google.script || !google.script.run) {
-      if (!PORTAL_TOKEN) {
-        removeTypingIndicator();
-        setLoadingState(false);
-        showPortalLock();
-        return;
-      }
+      if (!PORTAL_TOKEN) { removeTypingIndicator(); setLoadingState(false); showPortalLock(); return; }
       fetch(GAS_API_URL + '?api=portal_ask&token=' + encodeURIComponent(PORTAL_TOKEN) + '&q=' + encodeURIComponent(question))
         .then((r) => r.json())
         .then((response) => {
           removeTypingIndicator();
           setLoadingState(false);
           resetScreenIdleTimer();
-          if (response && response.code === 'UNAUTHORIZED') {
-            showPortalLock(response.reply);
-            return;
-          }
+          if (response && response.code === 'UNAUTHORIZED') { showPortalLock(response.reply); return; }
           if (response && response.success) {
             appendMessage(response.reply, 'assistant', false);
             transitionToState('talking');
