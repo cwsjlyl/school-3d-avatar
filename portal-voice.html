@@ -517,7 +517,8 @@
   // =========================================================================
   const BOY_MODEL_URL  = 'https://cwsjlyl.github.io/school-3d-avatar/student.glb';
   const GIRL_MODEL_URL = 'https://cwsjlyl.github.io/school-3d-avatar/girl_student.glb';
-  const KIOSK_IDLE_RESET_MS = 60000;
+  // 大堂免登入版預設 3 分鐘 (180 秒) 無操作才清空，並提前 15 秒提示；避免閱讀中突然被清空！
+  const KIOSK_IDLE_RESET_MS = 180000;
   const IDLE_CAROUSEL_MS = 10000;
 
   const FALLBACK_UI_CONFIG = {
@@ -645,6 +646,7 @@
     };
     utter.onend = () => {
       isSpeaking = false;
+      resetScreenIdleTimer(); // 語音朗讀完畢後才重新開始計算閒置時間
       if (!isBusy && currentState === 'talking') {
         playTemporaryState('happy', 2000);
       }
@@ -1654,13 +1656,16 @@
   }
 
   // =========================================================================
-  // 6. Kiosk 私隱保護：60 秒無操作自動清空對話
+  // 6. Kiosk 私隱保護：長時間無操作（預設 3 分鐘）才自動清空對話，且清空前 15 秒友善提示
   // =========================================================================
+  let idleWarningTimer = null;
+
   function resetConversation() {
     stopSpeaking();
     stopVoiceInput();
     clearTimeout(talkingResetTimer);
     clearTimeout(oneShotResetTimer);
+    clearTimeout(idleWarningTimer);
     removeTypingIndicator();
     initChatWelcome();
     hasUserMessages = false;
@@ -1671,8 +1676,27 @@
 
   function resetScreenIdleTimer() {
     clearTimeout(screenIdleTimer);
+    clearTimeout(idleWarningTimer);
+    const warnEl = document.getElementById('voice-hint');
+    if (warnEl && !isListening && warnEl.dataset.idleWarn === '1') {
+      warnEl.classList.remove('show');
+      warnEl.dataset.idleWarn = '0';
+    }
+    if (!hasUserMessages) return;
+
+    // 提前 15 秒溫馨提示（點螢幕任何位置或捲動即重新計時）
+    const warnDelay = Math.max(15000, KIOSK_IDLE_RESET_MS - 15000);
+    idleWarningTimer = setTimeout(() => {
+      if (hasUserMessages && !isBusy && !isSpeaking && !isListening) {
+        const hint = document.getElementById('voice-hint');
+        document.getElementById('voice-hint-text').textContent = '螢幕將於 15 秒後自動清空以保護私隱，輕觸畫面任意位置即可繼續保留對話。';
+        hint.dataset.idleWarn = '1';
+        hint.classList.add('show');
+      }
+    }, warnDelay);
+
     screenIdleTimer = setTimeout(() => {
-      if (hasUserMessages && !isBusy && !isSpeaking) {
+      if (hasUserMessages && !isBusy && !isSpeaking && !isListening) {
         resetConversation();
       }
     }, KIOSK_IDLE_RESET_MS);
@@ -1686,7 +1710,7 @@
         sendMessage();
       }
     });
-    ['click', 'touchstart', 'keydown', 'input'].forEach((evt) => {
+    ['click', 'touchstart', 'pointerdown', 'keydown', 'input', 'mousemove'].forEach((evt) => {
       document.addEventListener(evt, resetScreenIdleTimer, { passive: true });
     });
     const chatContainer = document.getElementById('chat-container');
