@@ -531,6 +531,9 @@
   let talkingResetTimer = null;
   let oneShotResetTimer = null;
   let screenIdleTimer = null;
+  let idleWarningTimer = null;
+  const clock = new THREE.Clock();
+  let animTime = 0;
 
   renderQuickQuestions();
   initChatWelcome();
@@ -1150,8 +1153,6 @@
   // =========================================================================
   // 4. 7 種流暢骨骼動作引擎（零衣服拉扯＋講話微笑嘴型同步）
   // =========================================================================
-  const clock = new THREE.Clock();
-  let animTime = 0;
 
   function lerpRot(bone, rx, ry, rz, alpha) {
     if (!bone) return;
@@ -1620,7 +1621,6 @@
   // =========================================================================
   // 6. Kiosk 私隱保護：長時間無操作（預設 3 分鐘）才自動清空對話，且清空前 15 秒友善提示
   // =========================================================================
-  let idleWarningTimer = null;
 
   function resetConversation() {
     stopSpeaking();
