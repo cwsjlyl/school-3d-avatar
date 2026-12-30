@@ -385,13 +385,21 @@
           <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
         </span>
         <div class="leading-tight">
-          <div class="text-sm sm:text-base font-extrabold tracking-wide" style="color:#0c4a6e;">彩雲聖若瑟小學</div>
-          <div class="text-xs font-semibold" style="color:#0f766e;">校園智慧小助手</div>
+          <div id="brand-title" class="text-sm sm:text-base font-extrabold tracking-wide" style="color:#0c4a6e;">彩雲聖若瑟小學</div>
+          <div id="brand-subtitle" class="text-xs font-semibold" style="color:#0f766e;">校園智慧小助手</div>
         </div>
       </div>
 
-      <!-- 右側控制按鈕組：語音讀出開關 ＋ 重新開始 -->
-      <div class="flex items-center gap-2 pointer-events-auto">
+      <!-- 右側控制按鈕組：三語切換 ＋ 語音讀出開關 ＋ 重新開始 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto flex-wrap justify-end">
+        <div class="glass-bar rounded-full p-0.5 flex items-center gap-0.5" role="group" aria-label="語言切換">
+          <button id="lang-btn-yue" type="button" onclick="event.stopPropagation(); setLanguage('yue');"
+            class="px-2.5 py-1 rounded-full text-xs font-extrabold transition-all" style="background:#0f766e;color:#ffffff;">繁</button>
+          <button id="lang-btn-en" type="button" onclick="event.stopPropagation(); setLanguage('en');"
+            class="px-2.5 py-1 rounded-full text-xs font-extrabold transition-all" style="background:transparent;color:#0c4a6e;">En</button>
+          <button id="lang-btn-zh-CN" type="button" onclick="event.stopPropagation(); setLanguage('zh-CN');"
+            class="px-2.5 py-1 rounded-full text-xs font-extrabold transition-all" style="background:transparent;color:#0c4a6e;">普</button>
+        </div>
         <button id="tts-toggle-btn" onclick="event.stopPropagation(); toggleTts();" title="開關 AI 語音讀出"
           class="glass-bar header-pill-btn tts-on">
           <span id="tts-icon">🔊</span>
@@ -400,7 +408,7 @@
         <button id="clear-btn" onclick="event.stopPropagation(); resetConversation();" title="重新開始對話"
           class="glass-bar header-pill-btn">
           <span>🔄</span>
-          <span>重新開始</span>
+          <span id="clear-label">重新開始</span>
         </button>
       </div>
     </div>
@@ -515,6 +523,69 @@
 
   const UI_CONFIG = loadUiConfig();
 
+  // 三語介面設定（繁中廣東話 yue / English en / 簡中普通話 zh-CN）
+  const I18N = {
+    yue: {
+      brandTitle: '彩雲聖若瑟小學',
+      brandSubtitle: '校園智慧小助手',
+      ttsOn: '語音開',
+      ttsOff: '語音關',
+      clearLabel: '重新開始',
+      placeholder: '請輸入問題，或按左邊咪講廣東話...',
+      sendText: '發送',
+      sendingText: '查詢中',
+      typingText: '正在查閱學校最新資料',
+      listeningHint: '正在聆聽您的廣東話提問，講完會自動發送...',
+      idleWarn: '螢幕將於 15 秒後自動清空以保護私隱，輕觸畫面任意位置即可繼續保留對話。',
+      sttLang: 'zh-HK',
+      welcome: null, // 採用管理員設定之 UI_CONFIG.welcomeMessage
+      quickQuestions: null // 採用管理員設定之 UI_CONFIG.quickQuestions
+    },
+    en: {
+      brandTitle: "Choi Wan St. Joseph's P.S.",
+      brandSubtitle: 'AI Campus Assistant',
+      ttsOn: 'Voice On',
+      ttsOff: 'Voice Off',
+      clearLabel: 'Reset',
+      placeholder: 'Type a question or tap the mic to speak...',
+      sendText: 'Send',
+      sendingText: 'Checking',
+      typingText: 'Checking latest school info',
+      listeningHint: 'Listening to your English question, auto-sending when done...',
+      idleWarn: 'Screen will clear in 15s for privacy. Tap anywhere to keep the chat.',
+      sttLang: 'en-US',
+      welcome: "👋 Hello! I'm the AI Campus Assistant of Choi Wan St. Joseph's Primary School!\nWelcome parents and visitors. Tap a quick button below, tap the mic to speak, or type any school enquiry.",
+      quickQuestions: [
+        { icon: '🗓️', label: "Today's Events", question: 'What school activities are happening today?', theme: 'green' },
+        { icon: '🕒', label: 'School Hours', question: 'What are the regular school hours and dismissal times?', theme: 'blue' },
+        { icon: '📝', label: 'Admissions', question: 'How can I apply for Primary 1 or transfer admission?', theme: 'purple' },
+        { icon: '📞', label: 'Contact Office', question: 'What is the school General Office phone number and opening hours?', theme: 'yellow' }
+      ]
+    },
+    'zh-CN': {
+      brandTitle: '彩云圣若瑟小学',
+      brandSubtitle: '校园智慧小助手',
+      ttsOn: '语音开',
+      ttsOff: '语音关',
+      clearLabel: '重新开始',
+      placeholder: '请输入问题，或按左边麦克风说普通话...',
+      sendText: '发送',
+      sendingText: '查询中',
+      typingText: '正在查阅学校最新资料',
+      listeningHint: '正在聆听您的普通话提问，说完将自动发送...',
+      idleWarn: '屏幕将于 15 秒后自动清空以保护隐私，轻触画面任意位置即可继续保留对话。',
+      sttLang: 'zh-CN',
+      welcome: '👋 您好！我是彩云圣若瑟小学的校园智慧小助手！\n欢迎各位家长和来宾莅临本校。您可以点选下方的快捷按钮、按麦克风说普通话，或直接输入想查询的学校问题！',
+      quickQuestions: [
+        { icon: '🗓️', label: '今日活动', question: '今天学校有什么活动？', theme: 'green' },
+        { icon: '🕒', label: '放学时间', question: '学校平日上课和放学时间是几点？', theme: 'blue' },
+        { icon: '📝', label: '申请插班', question: '如何申请一至五年级插班？需要准备什么文件？', theme: 'purple' },
+        { icon: '📞', label: '联络校务处', question: '学校校务处联络电话和办公时间是多少？', theme: 'yellow' }
+      ]
+    }
+  };
+
+  let currentLang = 'yue';
   let scene, camera, renderer;
   let avatars = [];             // 雙人小助手陣列：[{ id, root, bones, smileMouth, isGirl, baseX, baseRotY, phase }]
   let currentState = 'wave';
@@ -544,22 +615,61 @@
   // =========================================================================
   // 2. 雙向廣東話語音系統（家長語音提問 STT ＋ AI 語音讀出 TTS）
   // =========================================================================
+  function setLanguage(lang) {
+    if (!I18N[lang]) return;
+    currentLang = lang;
+    stopSpeaking();
+    stopVoiceInput();
+    const cfg = I18N[currentLang];
+
+    ['yue', 'en', 'zh-CN'].forEach((k) => {
+      const b = document.getElementById('lang-btn-' + k);
+      if (!b) return;
+      if (k === currentLang) {
+        b.style.background = '#0f766e';
+        b.style.color = '#ffffff';
+      } else {
+        b.style.background = 'transparent';
+        b.style.color = '#0c4a6e';
+      }
+    });
+
+    const bt = document.getElementById('brand-title');
+    const bs = document.getElementById('brand-subtitle');
+    const cl = document.getElementById('clear-label');
+    const tl = document.getElementById('tts-label');
+    const inp = document.getElementById('user-input');
+    const sbt = document.getElementById('send-btn-text');
+    if (bt) bt.textContent = cfg.brandTitle;
+    if (bs) bs.textContent = cfg.brandSubtitle;
+    if (cl) cl.textContent = cfg.clearLabel;
+    if (tl) tl.textContent = ttsEnabled ? cfg.ttsOn : cfg.ttsOff;
+    if (inp) inp.placeholder = cfg.placeholder;
+    if (sbt && !isBusy) sbt.textContent = cfg.sendText;
+
+    if (recognition) recognition.lang = cfg.sttLang;
+    renderQuickQuestions();
+    if (!hasUserMessages) initChatWelcome();
+    resetScreenIdleTimer();
+  }
+
   function toggleTts() {
     ttsEnabled = !ttsEnabled;
     const btn = document.getElementById('tts-toggle-btn');
     const icon = document.getElementById('tts-icon');
     const label = document.getElementById('tts-label');
+    const cfg = I18N[currentLang] || I18N.yue;
 
     if (ttsEnabled) {
       btn.classList.remove('tts-off');
       btn.classList.add('tts-on');
       icon.textContent = '🔊';
-      label.textContent = '語音開';
+      label.textContent = cfg.ttsOn;
     } else {
       btn.classList.remove('tts-on');
       btn.classList.add('tts-off');
       icon.textContent = '🔇';
-      label.textContent = '語音關';
+      label.textContent = cfg.ttsOff;
       stopSpeaking();
     }
   }
@@ -574,9 +684,25 @@
       .trim();
   }
 
-  function pickCantoneseVoice() {
+  function pickVoiceForLang(lang) {
     if (!('speechSynthesis' in window)) return null;
     const voices = window.speechSynthesis.getVoices() || [];
+    if (lang === 'en') {
+      return (
+        voices.find((v) => /en[-_](GB|US|AU)/i.test(v.lang) && /Google|Natural|Aria|Jenny|Sonia|Samantha/i.test(v.name)) ||
+        voices.find((v) => /^en/i.test(v.lang)) ||
+        null
+      );
+    }
+    if (lang === 'zh-CN') {
+      return (
+        voices.find((v) => /zh[-_]CN/i.test(v.lang) && /Xiaoxiao|Google|Tingting|Yunxi/i.test(v.name)) ||
+        voices.find((v) => /zh[-_]CN/i.test(v.lang)) ||
+        voices.find((v) => /zh[-_]TW/i.test(v.lang)) ||
+        voices.find((v) => /^zh/i.test(v.lang)) ||
+        null
+      );
+    }
     return (
       voices.find((v) => /zh[-_]HK/i.test(v.lang) && /HiuGaai|HiuMaan|Google|Sin-ji/i.test(v.name)) ||
       voices.find((v) => /zh[-_]HK/i.test(v.lang)) ||
@@ -588,7 +714,7 @@
   }
 
   if ('speechSynthesis' in window) {
-    window.speechSynthesis.onvoiceschanged = () => { pickCantoneseVoice(); };
+    window.speechSynthesis.onvoiceschanged = () => { pickVoiceForLang(currentLang); };
   }
 
   function speakText(rawText, forceSpeak) {
@@ -600,11 +726,12 @@
 
     stopSpeaking();
     const utter = new SpeechSynthesisUtterance(clean);
-    const voice = pickCantoneseVoice();
+    const voice = pickVoiceForLang(currentLang);
     if (voice) utter.voice = voice;
-    utter.lang = (voice && voice.lang) ? voice.lang : 'zh-HK';
-    utter.rate = 1.04;
-    utter.pitch = 1.08;
+    const cfg = I18N[currentLang] || I18N.yue;
+    utter.lang = (voice && voice.lang) ? voice.lang : cfg.sttLang;
+    utter.rate = (currentLang === 'en') ? 1.0 : 1.04;
+    utter.pitch = 1.06;
 
     utter.onstart = () => {
       isSpeaking = true;
@@ -654,8 +781,9 @@
       isListening = true;
       stopSpeaking();
       micBtn.classList.add('listening');
+      const cfg = I18N[currentLang] || I18N.yue;
       document.getElementById('voice-hint').classList.add('show');
-      document.getElementById('voice-hint-text').textContent = '正在聆聽您的廣東話提問，講完會自動發送...';
+      document.getElementById('voice-hint-text').textContent = cfg.listeningHint;
       resetScreenIdleTimer();
     };
 
@@ -797,18 +925,49 @@
 
     const loader = new THREE.GLTFLoader();
 
+    // 3D 模型瀏覽器本地 Cache Storage 秒開快取（重開機或網絡波動依然秒速呈現雙人 3D 小助手！）
+    function loadCachedGlb(remoteUrl, onLoad, onError) {
+      if (!('caches' in window)) {
+        loader.load(remoteUrl, onLoad, null, onError);
+        return;
+      }
+      const CACHE_NAME = 'cwsj-3d-models-v2';
+      window.caches.open(CACHE_NAME).then((cache) => {
+        return cache.match(remoteUrl).then((cachedResp) => {
+          if (cachedResp) return cachedResp;
+          return fetch(remoteUrl, { mode: 'cors' }).then((netResp) => {
+            if (netResp && netResp.ok) {
+              try { cache.put(remoteUrl, netResp.clone()); } catch (ce) {}
+            }
+            return netResp;
+          });
+        });
+      }).then((resp) => {
+        if (!resp || !resp.ok) throw new Error('HTTP ' + (resp ? resp.status : 'ERR'));
+        return resp.blob();
+      }).then((blob) => {
+        const blobUrl = URL.createObjectURL(blob);
+        loader.load(
+          blobUrl,
+          (gltf) => { URL.revokeObjectURL(blobUrl); onLoad(gltf); },
+          null,
+          (err) => { URL.revokeObjectURL(blobUrl); loader.load(remoteUrl, onLoad, null, onError); }
+        );
+      }).catch(() => {
+        loader.load(remoteUrl, onLoad, null, onError);
+      });
+    }
+
     // 同時載入男學生（左側 x = -0.46，高 1.60）與女學生（右側 x = +0.46，高 1.46 視覺與男同學同齡等大！）
-    loader.load(
+    loadCachedGlb(
       BOY_MODEL_URL,
       function (gltf) { setupLoadedCharacter(gltf, { id: 'boy', isGirl: false, baseX: -0.46, baseRotY: 0.10, phase: 0.0, targetH: 1.60 }); },
-      null,
       function (err) { console.error('男學生 3D 模型載入失敗：', err); }
     );
 
-    loader.load(
+    loadCachedGlb(
       GIRL_MODEL_URL,
       function (gltf) { setupLoadedCharacter(gltf, { id: 'girl', isGirl: true, baseX: 0.46, baseRotY: -0.10, phase: 1.35, targetH: 1.46 }); },
-      null,
       function (err) { console.warn('女學生 3D 模型載入略過：', err); }
     );
 
@@ -1380,7 +1539,9 @@
     };
     const themeKeys = ['green', 'blue', 'purple', 'yellow'];
 
-    UI_CONFIG.quickQuestions.forEach((item, idx) => {
+    const cfg = I18N[currentLang] || I18N.yue;
+    const list = (cfg.quickQuestions && cfg.quickQuestions.length > 0) ? cfg.quickQuestions : UI_CONFIG.quickQuestions;
+    list.forEach((item, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'quick-btn';
@@ -1394,7 +1555,8 @@
   function initChatWelcome() {
     const chatContainer = document.getElementById('chat-container');
     chatContainer.innerHTML = '';
-    appendMessage(UI_CONFIG.welcomeMessage, 'assistant', true);
+    const cfg = I18N[currentLang] || I18N.yue;
+    appendMessage(cfg.welcome || UI_CONFIG.welcomeMessage, 'assistant', true);
   }
 
   function escapeHtml(str) {
@@ -1494,9 +1656,10 @@
     const row = document.createElement('div');
     row.id = 'typing-indicator';
     row.className = 'msg-row assistant';
+    const cfg = I18N[currentLang] || I18N.yue;
     row.innerHTML =
       '<div class="message-bubble assistant-message flex items-center gap-2">' +
-      '<span style="color:#0f766e;font-weight:700;">正在查閱學校最新資料</span>' +
+      '<span style="color:#0f766e;font-weight:700;">' + cfg.typingText + '</span>' +
       '<span class="typing-dots"><span></span><span></span><span></span></span>' +
       '</div>';
     chatContainer.appendChild(row);
@@ -1534,7 +1697,7 @@
     setLoadingState(true);
 
     if (typeof google === 'undefined' || !google.script || !google.script.run) {
-      fetch(GAS_API_URL + '?api=ask&q=' + encodeURIComponent(question))
+      fetch(GAS_API_URL + '?api=ask&q=' + encodeURIComponent(question) + '&lang=' + encodeURIComponent(currentLang))
         .then((r) => r.json())
         .then((response) => {
           removeTypingIndicator();
@@ -1591,7 +1754,7 @@
         playTemporaryState('bow', 2600);
         appendMessage('唔好意思，我剛剛開咗少少小差，請您再問一次，或者直接聯絡校務處（電話：2755 7180）查詢，多謝您！', 'assistant', false);
       })
-      .askAssistant(question);
+      .askAssistant(question, currentLang);
   }
 
   function scheduleReturnToIdle() {
@@ -1615,7 +1778,8 @@
     if (micBtn) micBtn.disabled = loading;
     userInput.disabled = loading;
     quickBtns.forEach((btn) => { btn.disabled = loading; });
-    sendText.textContent = loading ? '查詢中' : '發送';
+    const cfg = I18N[currentLang] || I18N.yue;
+    sendText.textContent = loading ? cfg.sendingText : cfg.sendText;
   }
 
   // =========================================================================
@@ -1651,7 +1815,8 @@
     idleWarningTimer = setTimeout(() => {
       if (hasUserMessages && !isBusy && !isSpeaking && !isListening) {
         const hint = document.getElementById('voice-hint');
-        document.getElementById('voice-hint-text').textContent = '螢幕將於 15 秒後自動清空以保護私隱，輕觸畫面任意位置即可繼續保留對話。';
+        const cfg = I18N[currentLang] || I18N.yue;
+        document.getElementById('voice-hint-text').textContent = cfg.idleWarn;
         hint.dataset.idleWarn = '1';
         hint.classList.add('show');
       }
